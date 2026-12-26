@@ -139,7 +139,12 @@ export async function ensureIndexes(version = INDEX_VERSION) {
   for (const logical of Object.keys(NAMES)) {
     const index = indexName(logical, version);
     try {
-      if ((await os.indices.exists({ index })).body) continue;
+      if ((await os.indices.exists({ index })).body) {
+        if (logical === 'documents') {
+          await os.indices.putMapping({ index, body: { properties: { category: key } } }).catch(() => {});
+        }
+        continue;
+      }
     } catch (e) {
       const status = e?.meta?.statusCode;
       if (status !== 404 && status !== '404') throw e;

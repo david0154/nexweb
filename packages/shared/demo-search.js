@@ -11,13 +11,14 @@ const now = Date.now();
 const daysAgo = d => new Date(now - d * 86_400_000).toISOString();
 function demoCategory(d) {
   const value = `${d.url} ${d.title} ${d.description || ''} ${(d.text || '')}`.toLowerCase();
-  if (/\b(news|breaking|politics|election|headline|journal)\b/.test(value)) return 'news';
-  if (/\b(video|watch|youtube|stream|movie|film)\b/.test(value)) return 'videos';
-  if (/\b(map|maps|directions|location|places|near me)\b/.test(value)) return 'maps';
-  if (/\b(shop|shopping|buy|price|product|cart|store|deal)\b/.test(value)) return 'shopping';
-  if (/\b(book|books|isbn|author|novel|library)\b/.test(value)) return 'books';
-  if (/\b(image|images|photo|photography|gallery)\b/.test(value)) return 'images';
-  return 'all';
+  const categories = [];
+  if (/\b(news|breaking|politics|election|headline|journal)\b/.test(value)) categories.push('news');
+  if (/\b(video|watch|youtube|stream|movie|film)\b/.test(value)) categories.push('videos');
+  if (/\b(map|maps|directions|location|places|near me)\b/.test(value)) categories.push('maps');
+  if (/\b(shop|shopping|buy|price|product|cart|store|deal)\b/.test(value)) categories.push('shopping');
+  if (/\b(book|books|isbn|author|novel|library)\b/.test(value)) categories.push('books');
+  if (/\b(image|images|photo|photography|gallery)\b/.test(value)) categories.push('images');
+  return categories.length ? categories : ['all'];
 }
 
 // ---- Sample pages for the demo index ---------------------------------------
@@ -168,6 +169,7 @@ function evalQuery(doc, q) {
       }
     }
     for (const f of asArray(q.bool.filter)) if (!evalQuery(doc, f)) return 0;
+    for (const s of asArray(q.bool.should)) if (evalQuery(doc, s)) score += 8;
     for (const n of asArray(q.bool.must_not)) if (evalQuery(doc, n)) return 0;
     return score || 1;
   }
@@ -422,6 +424,7 @@ export function createDemoClient() {
     indices: {
       async exists({ index }) { return { body: ALIASES.includes(index) || store.has(index) }; },
       async create() { return { body: { acknowledged: true } }; },
+      async putMapping() { return { body: { acknowledged: true } }; },
       async delete() { return { body: { acknowledged: true } }; },
       async refresh() { return { body: { _shards: { total: 1, successful: 1, failed: 0 } } }; },
       async getAlias({ name } = {}) {

@@ -29,6 +29,8 @@ test('extracts title, description, headings, text and metadata', () => {
   assert.equal(p.canonical, 'https://example.com/guide');
   assert.equal(p.metaVerification, 'token123');
   assert.equal(p.noindex, false);
+  assert.ok(Array.isArray(p.category));
+  assert.ok(p.category.includes('all'));
   assert.ok(p.quality > 0.3 && p.quality <= 1);
   assert.ok(p.spam >= 0 && p.spam <= 1);
   assert.match(p.contentHash, /^[a-f0-9]{64}$/);

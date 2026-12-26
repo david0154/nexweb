@@ -3,15 +3,16 @@ import {
   normalize, sha, simhashHex, qualityScore, spamScore, detectLanguage, isAdult, tokenize,
 } from '../../packages/shared/index.js';
 
-function classifyPage({ url, title, description, headings, text }) {
+function classifyPage({ url, title, description, headings, text, imageCount = 0 }) {
   const value = `${url} ${title} ${description} ${headings.join(' ')} ${text}`.toLowerCase();
-  if (/\b(news|breaking|politics|election|headline|journal)\b/.test(value)) return 'news';
-  if (/\b(video|watch|youtube|stream|movie|film)\b/.test(value)) return 'videos';
-  if (/\b(map|maps|directions|location|places|near me)\b/.test(value)) return 'maps';
-  if (/\b(shop|shopping|buy|price|product|cart|store|deal)\b/.test(value)) return 'shopping';
-  if (/\b(book|books|isbn|author|novel|library)\b/.test(value)) return 'books';
-  if (/\b(image|images|photo|photography|gallery)\b/.test(value)) return 'images';
-  return 'all';
+  const categories = [];
+  if (/\b(news|breaking|politics|election|headline|journal)\b/.test(value)) categories.push('news');
+  if (/\b(video|watch|youtube|stream|movie|film)\b/.test(value)) categories.push('videos');
+  if (/\b(map|maps|directions|location|places|near me)\b/.test(value)) categories.push('maps');
+  if (/\b(shop|shopping|buy|price|product|cart|store|deal)\b/.test(value)) categories.push('shopping');
+  if (/\b(book|books|isbn|author|novel|library)\b/.test(value)) categories.push('books');
+  if (imageCount >= 3 || /\b(image|images|photo|photography|gallery)\b/.test(value)) categories.push('images');
+  return categories.length ? categories : ['all'];
 }
 
 // Pure HTML extraction. Kept separate from the worker so it can be unit tested.
@@ -52,6 +53,7 @@ export function extractPage(html, url) {
   const canonicalRaw = $('link[rel="canonical"]').attr('href');
   const canonical = canonicalRaw ? normalize(canonicalRaw, url) : null;
   const metaVerification = $('meta[name="nexweb-site-verification"]').attr('content') || '';
+  const imageCount = $('img[src], picture source[srcset], meta[property="og:image"]').length;
   const quality = qualityScore({ title, description, text, headings: headings.join(' '), outlinkCount: links.length });
   const spam = spamScore({ title, text, outlinkCount: links.length });
 
@@ -74,6 +76,6 @@ export function extractPage(html, url) {
     quality,
     spam,
     adult: isAdult({ title, text, url }),
-    category: classifyPage({ url, title, description, headings, text }),
+    category: classifyPage({ url, title, description, headings, text, imageCount }),
   };
 }

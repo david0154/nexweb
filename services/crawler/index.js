@@ -394,7 +394,7 @@ async function crawl(job) {
       headings: page.headings.join(' '),
       text: page.text,
       language: page.language,
-      category: page.category || 'all',
+      category: page.category || ['all'],
       contentHash: page.contentHash,
       simhash: page.simhash,
       httpStatus: res.status,

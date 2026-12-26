@@ -10,6 +10,7 @@ const SEARCH_FIELDS = [
   'headings^2', 'headings.en^2',
   'description^2', 'description.en^2',
   'text', 'text.en',
+  'domain^5', 'url^3',
 ];
 
 // Build the OpenSearch DSL for an internal search. Exported for tests.
@@ -23,6 +24,13 @@ export function buildSearchQuery({ q, lang = '', region = '', time = '', safe = 
     ...(fuzzy ? { fuzziness: 'AUTO', minimum_should_match: '70%' } : {}),
   };
   const filter = [];
+  const siteQuery = String(q).toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+  const siteShould = siteQuery.includes('.') ? [
+    { term: { domain: siteQuery } },
+    { term: { domain: siteQuery.replace(/^www\./, '') } },
+    { term: { url: `https://${siteQuery}/` } },
+    { term: { url: `https://www.${siteQuery}/` } },
+  ] : [];
   if (lang) filter.push({ term: { language: lang } });
   if (region) filter.push({ term: { tld: '.' + String(region).replace(/^\./, '').toLowerCase() } });
   if (time && TIME_RANGES[time]) filter.push({ range: { crawledAt: { gte: TIME_RANGES[time] } } });
@@ -33,7 +41,7 @@ export function buildSearchQuery({ q, lang = '', region = '', time = '', safe = 
     must_not.push({ term: { adult: true } });
     must_not.push({ range: { spamScore: { gte: SAFE_SPAM_LIMIT[safe] } } });
   }
-  return { bool: { must: [{ multi_match: multiMatch }], filter, must_not } };
+  return { bool: { must: [{ multi_match: multiMatch }], ...(siteShould.length ? { should: siteShould, minimum_should_match: 0 } : {}), filter, must_not } };
 }
 
 async function fetchCandidates({ q, page, lang, region, time, safe, category, fuzzy }) {
@@ -155,6 +163,7 @@ export async function searchWeb({
   let results = ranked.slice((pageNum - 1) * PAGE_SIZE, pageNum * PAGE_SIZE).map(r => ({
     url: r.url,
     domain: r.domain,
+    category: r.category || 'all',
     title: r.title || r.url,
     description: r.description || '',
     language: r.language || '',

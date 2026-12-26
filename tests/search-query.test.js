@@ -13,13 +13,21 @@ test('base query uses BM25 multi_match with field boosts', () => {
   assert.deepEqual(q.bool.filter, []);
 });
 
-test('filters add language, region and time ranges', () => {
-  const q = buildSearchQuery({ q: 'news', lang: 'en', region: 'in', time: 'week' });
+test('filters add language, region, time and category', () => {
+  const q = buildSearchQuery({ q: 'news', lang: 'en', region: 'in', time: 'week', category: 'news' });
   assert.deepEqual(q.bool.filter, [
     { term: { language: 'en' } },
     { term: { tld: '.in' } },
     { range: { crawledAt: { gte: 'now-7d' } } },
+    { term: { category: 'news' } },
   ]);
+});
+
+test('website queries include exact domain and URL matches', () => {
+  const q = buildSearchQuery({ q: 'facebook.com' });
+  assert.ok(q.bool.should.some(x => x.term?.domain === 'facebook.com'));
+  assert.equal(q.bool.minimum_should_match, 0);
+
 });
 
 test('safe search filters adult documents and spam thresholds', () => {
