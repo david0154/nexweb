@@ -1,0 +1,249 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// Accounts and sessions
+// ---------------------------------------------------------------------------
+
+model User {
+  id           Int           @id @default(autoincrement())
+  email        String        @unique @db.VarChar(255)
+  name         String?       @db.VarChar(120)
+  passwordHash String        @db.VarChar(255)
+  role         String        @default("webmaster") @db.VarChar(20) // webmaster | admin
+  status       String        @default("active") @db.VarChar(20) // active | disabled
+  createdAt    DateTime      @default(now())
+  sessions     UserSession[]
+  websites     Website[]
+  auditLogs    AuditLog[]
+  @@index([role])
+}
+
+model UserSession {
+  id        String   @id @db.Char(64) // sha256 of the session token
+  userId    Int
+  csrfToken String   @db.VarChar(64)
+  ip        String?  @db.VarChar(64)
+  userAgent String?  @db.VarChar(255)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+// ---------------------------------------------------------------------------
+// Webmaster platform
+// ---------------------------------------------------------------------------
+
+model Website {
+  id                Int                   @id @default(autoincrement())
+  userId            Int
+  domain            String                @unique @db.VarChar(253)
+  siteUrl           String                @db.VarChar(2000)
+  verificationToken String                @db.VarChar(64)
+  verifiedAt        DateTime?
+  status            String                @default("pending") @db.VarChar(20) // pending | verified
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+  user              User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  verifications     WebsiteVerification[]
+  sitemaps          Sitemap[]
+  removalRequests   RemovalRequest[]
+  @@index([userId])
+}
+
+model WebsiteVerification {
+  id        Int      @id @default(autoincrement())
+  websiteId Int
+  method    String   @db.VarChar(20) // dns | file | meta
+  status    String   @db.VarChar(20) // passed | failed
+  detail    String?  @db.VarChar(500)
+  checkedAt DateTime @default(now())
+  website   Website  @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  @@index([websiteId])
+}
+
+model Sitemap {
+  id              Int       @id @default(autoincrement())
+  websiteId       Int
+  url             String    @db.VarChar(2000)
+  status          String    @default("queued") @db.VarChar(20)
+  lastSubmittedAt DateTime  @default(now())
+  lastFetchedAt   DateTime?
+  urlCount        Int       @default(0)
+  error           String?   @db.VarChar(500)
+  website         Website   @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  @@index([websiteId])
+}
+
+model RemovalRequest {
+  id         Int       @id @default(autoincrement())
+  websiteId  Int
+  url        String?   @db.VarChar(2000)
+  reason     String    @db.VarChar(1000)
+  status     String    @default("pending") @db.VarChar(20) // pending | approved | rejected
+  createdAt  DateTime  @default(now())
+  resolvedAt DateTime?
+  resolvedBy Int?
+  website    Website   @relation(fields: [websiteId], references: [id], onDelete: Cascade)
+  @@index([websiteId])
+  @@index([status])
+}
+
+// ---------------------------------------------------------------------------
+// Discovery, crawl job tracking and crawl history
+// ---------------------------------------------------------------------------
+
+model DiscoveredUrl {
+  urlHash           String    @id @db.Char(64)
+  url               String    @db.VarChar(2000)
+  canonicalUrl      String?   @db.VarChar(2000)
+  domain            String    @db.VarChar(253)
+  depth             Int       @default(0)
+  status            String    @default("discovered") @db.VarChar(30)
+  httpStatus        Int?
+  contentHash       String?   @db.Char(64)
+  simhash           String?   @db.Char(16)
+  band0             String?   @db.Char(4)
+  band1             String?   @db.Char(4)
+  band2             String?   @db.Char(4)
+  band3             String?   @db.Char(4)
+  duplicateOf       String?   @db.VarChar(2000)
+  title             String?   @db.VarChar(500)
+  language          String?   @db.VarChar(10)
+  qualityScore      Float?
+  spamScore         Float?
+  lastError         String?   @db.VarChar(500)
+  crawlSource       String    @default("seed") @db.VarChar(30)
+  firstDiscoveredAt DateTime  @default(now())
+  crawledAt         DateTime?
+  nextCrawlAt       DateTime?
+  @@index([domain])
+  @@index([domain, status])
+  @@index([status])
+  @@index([contentHash])
+  @@index([band0])
+  @@index([band1])
+  @@index([band2])
+  @@index([band3])
+  @@index([nextCrawlAt])
+}
+
+model CrawlJob {
+  id         Int       @id @default(autoincrement())
+  jobId      String?   @unique @db.VarChar(128)
+  urlHash    String    @db.Char(64)
+  url        String    @db.VarChar(2000)
+  domain     String    @db.VarChar(253)
+  type       String    @default("fetch") @db.VarChar(20) // fetch | recrawl | seed
+  status     String    @default("queued") @db.VarChar(20) // queued | active | done | failed
+  attempts   Int       @default(0)
+  error      String?   @db.VarChar(500)
+  createdAt  DateTime  @default(now())
+  finishedAt DateTime?
+  @@index([status])
+  @@index([urlHash])
+  @@index([createdAt])
+}
+
+model CrawlHistory {
+  id         BigInt   @id @default(autoincrement())
+  urlHash    String   @db.Char(64)
+  url        String   @db.VarChar(2000)
+  domain     String   @db.VarChar(253)
+  status     String   @db.VarChar(30) // fetched | failed
+  httpStatus Int?
+  durationMs Int?
+  bytes      Int?
+  error      String?  @db.VarChar(500)
+  crawledAt  DateTime @default(now())
+  @@index([urlHash, crawledAt])
+  @@index([domain, crawledAt])
+}
+
+model IndexingHistory {
+  id        BigInt   @id @default(autoincrement())
+  urlHash   String   @db.Char(64)
+  url       String   @db.VarChar(2000)
+  action    String   @db.VarChar(30) // indexed | updated | skipped | removed | sitemap
+  reason    String?  @db.VarChar(200)
+  createdAt DateTime @default(now())
+  @@index([urlHash])
+  @@index([createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Crawl policy
+// ---------------------------------------------------------------------------
+
+model DomainPolicy {
+  domain            String   @id @db.VarChar(253)
+  allowCrawl        Boolean  @default(true)
+  crawlDelayMs      Int?
+  maxPagesPerDomain Int?
+  maxDepth          Int?
+  notes             String?  @db.VarChar(500)
+  updatedAt         DateTime @updatedAt
+  createdAt         DateTime @default(now())
+}
+
+model BlockedDomain {
+  domain    String   @id @db.VarChar(253)
+  reason    String?  @db.VarChar(500)
+  createdBy String?  @db.VarChar(120)
+  createdAt DateTime @default(now())
+}
+
+// ---------------------------------------------------------------------------
+// Search analytics, providers and settings
+// ---------------------------------------------------------------------------
+
+model SearchQuery {
+  id            BigInt   @id @default(autoincrement())
+  query         String   @db.VarChar(200)
+  normalized    String   @db.VarChar(200)
+  resultCount   Int      @default(0)
+  externalCount Int      @default(0)
+  page          Int      @default(1)
+  lang          String?  @db.VarChar(10)
+  tookMs        Int?
+  ipHash        String?  @db.Char(64)
+  createdAt     DateTime @default(now())
+  @@index([normalized])
+  @@index([createdAt])
+}
+
+model ProviderSettings {
+  name      String   @id @db.VarChar(40)
+  enabled   Boolean  @default(false)
+  config    Json?
+  updatedAt DateTime @updatedAt
+}
+
+model SystemSetting {
+  key       String   @id @db.VarChar(80)
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id        BigInt   @id @default(autoincrement())
+  actorType String   @db.VarChar(20) // user | api_key | system
+  actorId   String?  @db.VarChar(120)
+  userId    Int?
+  action    String   @db.VarChar(80)
+  target    String?  @db.VarChar(255)
+  detail    Json?
+  ip        String?  @db.VarChar(64)
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  @@index([createdAt])
+  @@index([action])
+}

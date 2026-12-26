@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert';
+import { buildSearchQuery, PAGE_SIZE } from '../services/search-service/index.js';
+
+test('base query uses BM25 multi_match with field boosts', () => {
+  const q = buildSearchQuery({ q: 'nexweb crawler' });
+  const mm = q.bool.must[0];
+  assert.equal(mm.query, 'nexweb crawler');
+  assert.equal(mm.type, 'best_fields');
+  assert.ok(mm.fields.includes('title^4'));
+  assert.ok(mm.fields.includes('text'));
+  assert.equal(mm.fuzziness, undefined);
+  assert.deepEqual(q.bool.filter, []);
+});
+
+test('filters add language, region and time ranges', () => {
+  const q = buildSearchQuery({ q: 'news', lang: 'en', region: 'in', time: 'week' });
+  assert.deepEqual(q.bool.filter, [
+    { term: { language: 'en' } },
+    { term: { tld: '.in' } },
+    { range: { crawledAt: { gte: 'now-7d' } } },
+  ]);
+});
+
+test('safe search filters adult documents and spam thresholds', () => {
+  const moderate = buildSearchQuery({ q: 'test', safe: 'moderate' });
+  assert.deepEqual(moderate.bool.must_not, [{ term: { adult: true } }, { range: { spamScore: { gte: 0.85 } } }]);
+  const strict = buildSearchQuery({ q: 'test', safe: 'strict' });
+  assert.deepEqual(strict.bool.must_not[1], { range: { spamScore: { gte: 0.5 } } });
+  const off = buildSearchQuery({ q: 'test', safe: 'off' });
+  assert.deepEqual(off.bool.must_not, []);
+});
+
+test('fuzzy fallback relaxes matching', () => {
+  const q = buildSearchQuery({ q: 'serch engin', fuzzy: true });
+  assert.equal(q.bool.must[0].fuzziness, 'AUTO');
+  assert.equal(q.bool.must[0].minimum_should_match, '70%');
+});
+
+test('page size is ten', () => {
+  assert.equal(PAGE_SIZE, 10);
+});

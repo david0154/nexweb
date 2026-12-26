@@ -1,0 +1,67 @@
+import * as cheerio from 'cheerio';
+import {
+  normalize, sha, simhashHex, qualityScore, spamScore, detectLanguage, isAdult, tokenize,
+} from '../../packages/shared/index.js';
+
+// Pure HTML extraction. Kept separate from the worker so it can be unit tested.
+export function extractPage(html, url) {
+  const $ = cheerio.load(html || '');
+  const metaRobots = ($('meta[name="robots"]').attr('content') || '').toLowerCase();
+  const title = $('title').first().text().replace(/\s+/g, ' ').trim().slice(0, 500);
+  const description = ($('meta[name="description"]').attr('content') || $('meta[property="og:description"]').attr('content') || '')
+    .replace(/\s+/g, ' ').trim().slice(0, 500);
+  const headings = $('h1,h2,h3').map((_, e) => $(e).text().replace(/\s+/g, ' ').trim()).get().filter(Boolean);
+
+  let lastModified = null;
+  const lm = $('meta[property="article:modified_time"]').attr('content') || $('meta[name="last-modified"]').attr('content') || $('time[datetime]').first().attr('datetime');
+  if (lm) {
+    const d = new Date(lm);
+    if (!Number.isNaN(d.getTime())) lastModified = d.toISOString();
+  }
+
+  const links = [];
+  const seen = new Set();
+  for (const el of $('a[href]').toArray()) {
+    const abs = normalize($(el).attr('href'), url);
+    if (!abs || seen.has(abs)) continue;
+    seen.add(abs);
+    const rel = ($(el).attr('rel') || '').toLowerCase();
+    links.push({
+      url: abs,
+      anchor: $(el).text().replace(/\s+/g, ' ').trim().slice(0, 200),
+      nofollow: /nofollow|ugc|sponsored/.test(rel),
+    });
+    if (links.length >= 500) break;
+  }
+
+  $('script,style,noscript,svg,template,nav,footer,header,aside,form').remove();
+  const text = ($('body').text() || '').replace(/\s+/g, ' ').trim().slice(0, 100_000);
+  const wordCount = tokenize(text).length;
+  const language = detectLanguage(text, $('html').attr('lang') || $('html').attr('xml:lang') || '');
+  const canonicalRaw = $('link[rel="canonical"]').attr('href');
+  const canonical = canonicalRaw ? normalize(canonicalRaw, url) : null;
+  const metaVerification = $('meta[name="nexweb-site-verification"]').attr('content') || '';
+  const quality = qualityScore({ title, description, text, headings: headings.join(' '), outlinkCount: links.length });
+  const spam = spamScore({ title, text, outlinkCount: links.length });
+
+  return {
+    title,
+    description,
+    headings: headings.slice(0, 60),
+    topHeadings: headings.slice(0, 5),
+    text,
+    wordCount,
+    language,
+    canonical,
+    noindex: /noindex|none/.test(metaRobots),
+    nofollow: /nofollow|none/.test(metaRobots),
+    links,
+    metaVerification,
+    lastModified,
+    contentHash: sha(text),
+    simhash: simhashHex(text),
+    quality,
+    spam,
+    adult: isAdult({ title, text, url }),
+  };
+}

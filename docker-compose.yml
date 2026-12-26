@@ -1,0 +1,54 @@
+x-app: &app
+  build:
+    context: .
+    args: { PRISMA_SCHEMA: "${PRISMA_SCHEMA:-prisma/schema.prisma}" }
+  restart: unless-stopped
+  env_file: .env
+  environment:
+    DATABASE_URL: mysql://root:${DB_PASSWORD}@mysql:3306/nexweb
+    OPENSEARCH_URL: http://opensearch:9200
+    REDIS_HOST: redis
+    REDIS_PORT: 6379
+services:
+  migrate:
+    <<: *app
+    restart: on-failure
+    command: sh -c 'npx prisma db push --skip-generate --schema "$PRISMA_SCHEMA"'
+    depends_on:
+      mysql: { condition: service_healthy }
+  api:
+    <<: *app
+    depends_on: &deps
+      migrate: { condition: service_completed_successfully }
+      opensearch: { condition: service_healthy }
+      redis: { condition: service_healthy }
+  crawler:
+    <<: *app
+    command: npm run crawler
+    depends_on: *deps
+  web:
+    build: apps/search-web
+    restart: unless-stopped
+    environment: { API_URL: "http://api:4000" }
+    ports: ["3000:3000"]
+    depends_on: [api]
+  mysql:
+    image: mysql:8.4
+    environment: { MYSQL_ROOT_PASSWORD: "${DB_PASSWORD}", MYSQL_DATABASE: nexweb }
+    volumes: [mysql:/var/lib/mysql]
+    healthcheck: { test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1"], interval: 5s, retries: 30 }
+  redis:
+    image: redis:7
+    command: redis-server --appendonly yes
+    volumes: [redis:/data]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, retries: 20 }
+  opensearch:
+    image: opensearchproject/opensearch:2.19.1
+    environment:
+      discovery.type: single-node
+      DISABLE_SECURITY_PLUGIN: "true"
+      DISABLE_INSTALL_DEMO_CONFIG: "true"
+      OPENSEARCH_JAVA_OPTS: "-Xms512m -Xmx1g"
+    volumes: [os:/usr/share/opensearch/data]
+    healthcheck: { test: ["CMD", "curl", "-f", "http://localhost:9200/_cluster/health"], interval: 10s, retries: 30 }
+volumes: { mysql: {}, redis: {}, os: {} }

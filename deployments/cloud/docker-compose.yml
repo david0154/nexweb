@@ -1,0 +1,42 @@
+# Cloud edition: API, crawler and web only. Data services are external.
+# Use this on a small always-on server (for example an Oracle Cloud free VM)
+# with Supabase (Postgres), Upstash (Redis) and an OpenSearch endpoint.
+#
+#   cp .env.example .env   at the repository root, then fill in:
+#     DATABASE_URL   Supabase Postgres (sslmode=require)
+#     REDIS_URL      Upstash Redis (rediss://...)
+#     OPENSEARCH_URL OpenSearch endpoint
+#     ENCRYPTION_KEY, ADMIN_API_KEY, ADMIN_EMAIL, ADMIN_PASSWORD
+#   docker compose -f deployments/cloud/docker-compose.yml up -d --build
+services:
+  migrate:
+    build:
+      context: ../..
+      args: { PRISMA_SCHEMA: "prisma/schema.postgres.prisma" }
+    restart: on-failure
+    env_file: ../../.env
+    command: sh -c 'npx prisma db push --skip-generate --schema "$PRISMA_SCHEMA"'
+  api:
+    build:
+      context: ../..
+      args: { PRISMA_SCHEMA: "prisma/schema.postgres.prisma" }
+    restart: unless-stopped
+    env_file: ../../.env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+  crawler:
+    build:
+      context: ../..
+      args: { PRISMA_SCHEMA: "prisma/schema.postgres.prisma" }
+    restart: unless-stopped
+    env_file: ../../.env
+    command: npm run crawler
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+  web:
+    build: ../apps/search-web
+    restart: unless-stopped
+    environment:
+      API_URL: "http://api:4000"
+    ports: ["3000:3000"]
+    depends_on: [api]
