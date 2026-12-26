@@ -1,6 +1,5 @@
 import { os, NAMES, INDEX, normalizeQuery, sha, tokenize } from '../../packages/shared/index.js';
 import { rankResults } from '../ranking-service/index.js';
-import { externalSearch, dedupeExternal, defaultProviderSettings } from '../provider-service/index.js';
 
 export const PAGE_SIZE = 10;
 const MAX_PAGE = 20;
@@ -125,7 +124,7 @@ async function recordAnalytics({ q, page, total, external, tookMs, lang, domains
 // then optional external providers as clearly separated supplementary results.
 export async function searchWeb({
   q: rawQuery, page = 1, lang = '', region = '', time = '', safe = 'moderate',
-  category = 'all', providerOverrides = null, externalMinResults = null,
+  category = 'all',
 }) {
   const started = Date.now();
   const q = normalizeQuery(rawQuery);
@@ -142,14 +141,6 @@ export async function searchWeb({
     throw e;
   }
   const pageNum = Math.max(1, Math.min(MAX_PAGE, Number(page) || 1));
-
-  // External providers run at the same time as the internal search, so early
-  // NexWeb results come faster. They are used only on page 1 and only when the
-  // internal index has fewer results than the threshold.
-  const overrides = providerOverrides || defaultProviderSettings();
-  const minInternal = externalMinResults != null ? externalMinResults : +(process.env.EXTERNAL_MIN_RESULTS || 10);
-  const wantExternal = pageNum === 1 && Object.values(overrides || {}).some(Boolean);
-  const externalPromise = wantExternal ? externalSearch(q, [], { overrides }).catch(() => null) : null;
 
   let body = await fetchCandidates({ q, page: pageNum, lang, region, time, safe });
   let total = body.hits.total?.value ?? 0;
@@ -179,29 +170,11 @@ export async function searchWeb({
     signals: r.signals,
   }));
 
-  // External providers are supplementary only.
-  let external = [];
-  let externalProviders = [];
-  let externalStatus = 'not_requested';
-  if (pageNum === 1 && total < minInternal) {
-    if (!wantExternal) {
-      externalStatus = 'disabled';
-    } else {
-      const providerResult = await externalPromise;
-      if (!providerResult) {
-        externalStatus = 'unavailable';
-      } else {
-        external = dedupeExternal(results.map(r => r.url), providerResult.results);
-        externalProviders = providerResult.providers;
-        const enabled = providerResult.providers.some(p => p.status !== 'disabled');
-        if (!enabled) externalStatus = 'disabled';
-        else if (external.length) externalStatus = 'ok';
-        else if (providerResult.providers.some(p => p.status === 'rate_limited')) externalStatus = 'rate_limited';
-        else if (providerResult.providers.some(p => p.status === 'timeout' || p.status === 'error')) externalStatus = 'unavailable';
-        else externalStatus = 'no_results';
-      }
-    }
-  }
+  // Public search uses only the NexWeb index. Supplementary provider results
+  // are not returned to the public search page.
+  const external = [];
+  const externalProviders = [];
+  const externalStatus = 'disabled';
 
   const tookMs = Date.now() - started;
   recordAnalytics({ q, page: pageNum, total, external, tookMs, lang, domains: results.map(r => r.domain) }).catch(() => {});

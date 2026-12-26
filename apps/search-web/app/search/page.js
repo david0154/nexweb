@@ -27,7 +27,7 @@ function Result({ r }) {
           ? <span className="badge ext">External result</span>
           : <span className="badge own">NexWeb index</span>}
       </div>
-      <h2><a href={r.url} rel="noopener noreferrer nofollow" target="_blank">{r.title || r.url}</a></h2>
+      <h2><a href={String(r.url)} rel="noopener noreferrer nofollow">{r.title || r.url}</a></h2>
       {r.description && <p className="desc">{r.description}</p>}
       <p className="url">{pathOf(r)}</p>
     </article>
@@ -68,7 +68,6 @@ export default async function Search({ searchParams }) {
     return '/search?' + params.toString();
   };
   const totalPages = data ? Math.min(20, Math.ceil(data.total / (data.pageSize || 10))) : 0;
-  const hasExternal = data && data.external && data.external.length > 0;
 
   return (
     <main className="results">
@@ -136,20 +135,6 @@ export default async function Search({ searchParams }) {
             </nav>
           )}
 
-          {hasExternal && (
-            <section className="external">
-              <div className="section-head">
-                <h3>Additional Web Results</h3>
-                <p>
-                  These results come from an external provider. They are not crawled, indexed or ranked by NexWeb, and they are not stored in the NexWeb index.
-                </p>
-              </div>
-              {data.external.map(r => <Result key={r.url} r={r} />)}
-            </section>
-          )}
-          {!hasExternal && page === 1 && (data.externalStatus === 'unavailable' || data.externalStatus === 'rate_limited') && (
-            <p className="note">Additional external results are not available right now. NexWeb results above are not affected.</p>
-          )}
         </div>
       )}
     </main>
