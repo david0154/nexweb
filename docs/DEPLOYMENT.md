@@ -116,7 +116,7 @@ Use the same images and code. A step-by-step guide for **Vercel + Supabase + Ora
 
 - **Database**: Supabase Postgres. Use `prisma/schema.postgres.prisma` (the cloud compose file selects it with `PRISMA_SCHEMA`). Connection strings need `?pgbouncer=true&sslmode=require`.
 - **Redis**: a TLS Redis URL such as Upstash in `REDIS_URL=rediss://...`.
-- **API and crawler**: `docker compose -f deployments/cloud/docker-compose.yml up -d --build` on an always-on VM (Oracle Cloud Always Free is enough). The crawler needs a long-running process and cannot run on Vercel serverless functions.
+- **API and crawler**: `cp deployments/cloud/env.example .env`, fill it in, then `npm run cloud:up` (same as `docker compose -f deployments/cloud/docker-compose.yml up -d --build`) on an always-on VM (Oracle Cloud Always Free is enough). The crawler needs a long-running process and cannot run on Vercel serverless functions.
 - **Web UI**: deploy `apps/search-web` to Vercel with `API_URL` set to the API HTTPS URL. Vercel proxies `/api/*` from the browser to the API.
 - **Secrets**: set `ENCRYPTION_KEY` so provider settings and API keys are encrypted in the database. Session cookies are HTTP-only and CSRF protected; use `COOKIE_SECURE=true` with HTTPS.
 

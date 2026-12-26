@@ -39,7 +39,12 @@ export default function AdminClient({ user }) {
   const [audit, setAudit] = useState([]);
   const [failed, setFailed] = useState([]);
   const [indexes, setIndexes] = useState([]);
+  const [analytics, setAnalytics] = useState(null);
   const [encryption, setEncryption] = useState(null);
+  const [newEmail, setNewEmail] = useState('');
+  const [newName, setNewName] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [newRole, setNewRole] = useState('webmaster');
   const [message, setMessage] = useState(null);
   const [blockInput, setBlockInput] = useState('');
   const [blockReason, setBlockReason] = useState('');
@@ -53,7 +58,7 @@ export default function AdminClient({ user }) {
     const results = await Promise.allSettled([
       api('/admin/dashboard'), api('/admin/system-health'), api('/admin/providers'), api('/admin/settings'),
       api('/admin/blocked-domains'), api('/admin/spam-reports'), api('/admin/removal-requests'), api('/admin/users'),
-      api('/admin/audit-logs?limit=50'), api('/crawler/queue?status=failed'), api('/admin/indexes'),
+      api('/admin/audit-logs?limit=50'), api('/crawler/queue?status=failed'), api('/admin/indexes'), api('/admin/analytics'),
     ]);
     const val = (i, fallback) => (results[i].status === 'fulfilled' ? results[i].value : fallback);
     setDash(val(0, null));
@@ -67,6 +72,7 @@ export default function AdminClient({ user }) {
     setAudit(val(8, { logs: [] }).logs);
     setFailed(val(9, { jobs: [] }).jobs);
     setIndexes(val(10, { indexes: [] }).indexes);
+    setAnalytics(val(11, null));
     setEncryption(val(2, { encryptionEnabled: null }).encryptionEnabled);
     const failedLoad = results.find(r => r.status === 'rejected');
     if (failedLoad) notify('bad', failedLoad.reason.message);
@@ -94,6 +100,13 @@ export default function AdminClient({ user }) {
   const unblock = domain => act(() => api('/admin/blocked-domains/' + encodeURIComponent(domain), { method: 'DELETE' }), `${domain} unblocked.`);
   const decideRemoval = (id, decision) => act(() => api(`/admin/removal-requests/${id}`, { method: 'POST', body: { decision } }), `Request ${decision}.`);
   const setUserStatus = (u, status) => act(() => api(`/admin/users/${u.id}`, { method: 'PATCH', body: { status } }), `${u.email} set to ${status}.`);
+  const createUser = e => {
+    e.preventDefault();
+    act(async () => {
+      await api('/admin/users', { method: 'POST', body: { email: newEmail, password: newPassword, name: newName || undefined, role: newRole } });
+      setNewEmail(''); setNewName(''); setNewPassword('');
+    }, `Account ${newEmail} created.`);
+  };
   const saveSetting = e => {
     e.preventDefault();
     act(async () => {
@@ -170,6 +183,68 @@ export default function AdminClient({ user }) {
           </table>
         </div>
       )}
+
+      <div className="card wide">
+        <h3>Search analytics — last 14 days</h3>
+        {!analytics?.available ? (
+          <p className="note">Search analytics are not available right now. The analytics index is empty or OpenSearch is unreachable.</p>
+        ) : (
+          <>
+            <div className="grid">
+              <div className="stat"><b>{analytics.totals.searches}</b><span>Searches (14 days)</span></div>
+              <div className="stat"><b>{analytics.totals.avgTookMs} ms</b><span>Average response time</span></div>
+              <div className="stat"><b>{analytics.totals.externalResults}</b><span>External results shown</span></div>
+              <div className="stat"><b>{analytics.zeroResultQueries.length}</b><span>Zero-result queries tracked</span></div>
+            </div>
+            <div className="chart" aria-label="Searches per day">
+              {analytics.daily.map((d, i, arr) => {
+                const max = Math.max(1, ...arr.map(x => x.searches));
+                return (
+                  <div className="bar" key={d.date} title={`${d.date}: ${d.searches} searches`}>
+                    <div className="bar-fill" style={{ height: `${Math.max(2, Math.round((d.searches / max) * 100))}%` }} />
+                    <span className="bar-label">{d.date.slice(5)}</span>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="two-col">
+              <div>
+                <h3>Top queries</h3>
+                <table>
+                  <thead><tr><th>Query</th><th>Searches</th></tr></thead>
+                  <tbody>
+                    {analytics.topQueries.length
+                      ? analytics.topQueries.map(q => <tr key={q.query}><td>{q.query}</td><td>{q.searches}</td></tr>)
+                      : <tr><td colSpan={2}>No searches yet.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+              <div>
+                <h3>Zero-result queries</h3>
+                <table>
+                  <thead><tr><th>Query</th><th>Searches</th></tr></thead>
+                  <tbody>
+                    {analytics.zeroResultQueries.length
+                      ? analytics.zeroResultQueries.map(q => <tr key={q.query}><td>{q.query}</td><td>{q.searches}</td></tr>)
+                      : <tr><td colSpan={2}>None.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+              <div>
+                <h3>Domains in internal results</h3>
+                <table>
+                  <thead><tr><th>Domain</th><th>Appearances</th></tr></thead>
+                  <tbody>
+                    {analytics.topDomains.length
+                      ? analytics.topDomains.map(d => <tr key={d.domain}><td>{d.domain}</td><td>{d.appearances}</td></tr>)
+                      : <tr><td colSpan={2}>No data yet.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
 
       <div className="card wide">
         <h3>Search indexes</h3>
@@ -284,6 +359,17 @@ export default function AdminClient({ user }) {
 
       <div className="card wide">
         <h3>Users</h3>
+        <p className="note">Search does not need an account. Accounts exist only for the admin dashboard and the webmaster portal. Create them here.</p>
+        <form className="row" onSubmit={createUser}>
+          <input type="email" placeholder="Email" value={newEmail} onChange={e => setNewEmail(e.target.value)} required maxLength={255} />
+          <input type="text" placeholder="Name (optional)" value={newName} onChange={e => setNewName(e.target.value)} maxLength={120} />
+          <input type="password" placeholder="Password (10+ characters)" value={newPassword} onChange={e => setNewPassword(e.target.value)} required minLength={10} maxLength={200} autoComplete="new-password" />
+          <select value={newRole} onChange={e => setNewRole(e.target.value)}>
+            <option value="webmaster">Webmaster</option>
+            <option value="admin">Admin</option>
+          </select>
+          <button className="btn" disabled={busy}>Create account</button>
+        </form>
         <table>
           <thead><tr><th>Email</th><th>Name</th><th>Role</th><th>Status</th><th>Created</th><th /></tr></thead>
           <tbody>

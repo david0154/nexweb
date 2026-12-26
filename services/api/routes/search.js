@@ -11,7 +11,7 @@ export default async function searchRoutes(app) {
   async function searchSettings() {
     if (cache.value && cache.until > Date.now()) return cache.value;
     const overrides = defaultProviderSettings();
-    let minExternalResults = parseMinExternalResults(process.env.EXTERNAL_MIN_RESULTS, 5);
+    let minExternalResults = parseMinExternalResults(process.env.EXTERNAL_MIN_RESULTS, 10);
     let safeSearchDefault = parseSafeSearchDefault(process.env.SAFE_SEARCH_DEFAULT, 'moderate');
     try {
       const [providers, rows] = await Promise.all([

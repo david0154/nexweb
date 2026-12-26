@@ -6,18 +6,30 @@ const TIMES = [['', 'Any time'], ['day', 'Past 24 hours'], ['week', 'Past week']
 const SAFE = [['', 'Default'], ['off', 'Off'], ['moderate', 'Moderate'], ['strict', 'Strict']];
 const CATEGORIES = ['all', 'images', 'news', 'videos', 'maps', 'shopping', 'books'];
 
+function siteOf(r) {
+  try { return new URL(r.url).hostname.replace(/^www\./, ''); } catch { return r.domain || r.url; }
+}
+function pathOf(r) {
+  try {
+    const u = new URL(r.url);
+    return u.pathname === '/' && !u.search ? u.hostname : u.hostname + u.pathname + u.search;
+  } catch { return r.url; }
+}
+
 function Result({ r }) {
   const external = r.external || r.source !== 'nexweb';
+  const site = siteOf(r);
   return (
-    <article className="result">
-      <cite>
-        {r.domain || r.url}
+    <article className={`result${external ? ' result-ext' : ''}`}>
+      <div className="result-top">
+        <span className="site">{site}</span>
         {external
-          ? <span className="badge ext">{r.provider || 'External'} · external</span>
+          ? <span className="badge ext">External result</span>
           : <span className="badge own">NexWeb index</span>}
-      </cite>
+      </div>
       <h2><a href={r.url} rel="noopener noreferrer nofollow" target="_blank">{r.title || r.url}</a></h2>
-      {r.description && <p>{r.description}</p>}
+      {r.description && <p className="desc">{r.description}</p>}
+      <p className="url">{pathOf(r)}</p>
     </article>
   );
 }
@@ -44,7 +56,7 @@ export default async function Search({ searchParams }) {
       if (!res.ok) throw new Error();
       data = await res.json();
     } catch {
-      error = 'Search is unavailable. Try again in a minute.';
+      error = 'Search is unavailable right now. Try again in a minute.';
     }
   }
 
@@ -61,14 +73,14 @@ export default async function Search({ searchParams }) {
   return (
     <main className="results">
       <header className="top">
-        <a href="/"><img src="/logo.png" alt="NexWeb home" width="160" height="48" /></a>
+        <a href="/" className="top-logo"><img src="/logo.png" alt="NexWeb home" width="170" height="52" /></a>
         <SearchBox q={q} compact />
       </header>
 
       <div className="categories" aria-label="Search categories">
         {CATEGORIES.map(c => (
           <span key={c} className={c === 'all' ? 'active' : 'soon'} title={c === 'all' ? undefined : 'Planned, not available yet'}>
-            {c === 'all' ? 'Web' : c[0].toUpperCase() + c.slice(1) + ' (planned)'}
+            {c === 'all' ? 'Web' : c[0].toUpperCase() + c.slice(1)}
           </span>
         ))}
       </div>
@@ -88,48 +100,57 @@ export default async function Search({ searchParams }) {
           <label>Safe Search
             <select name="safe" defaultValue={safe}>{SAFE.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
           </label>
-          <button type="submit">Apply</button>
+          <button type="submit">Apply filters</button>
         </form>
       )}
 
       {error && <p className="alert" role="alert">{error}</p>}
 
       {data && (
-        <>
-          <p className="meta">
-            {data.total} {data.total === 1 ? 'result' : 'results'} from the NexWeb index for <b>{data.query}</b> in {data.tookMs} ms
+        <div className="results-wrap">
+          <p className="results-head">
+            <span><b>{data.total}</b> {data.total === 1 ? 'result' : 'results'} from the NexWeb index for <b>{data.query}</b></span>
+            <span className="meta">{data.tookMs} ms</span>
           </p>
           {data.correctedQuery && <p className="note">No exact matches. Showing results with a relaxed spelling match.</p>}
 
-          <h3>NexWeb Results</h3>
-          <p className="note">Pages crawled, indexed and ranked by NexWeb itself. The crawler follows robots.txt rules and crawl-delay, and only pages that pass the quality and duplicate checks enter the index.</p>
-          {!data.total && <p>No pages in the NexWeb index match this query yet. Try fewer or different words.</p>}
-          <div>
+          <section className="results-section">
+            <div className="section-head">
+              <h3>NexWeb Results</h3>
+              <p>Pages crawled, indexed and ranked by NexWeb itself. The crawler follows robots.txt and crawl-delay, and only pages that pass the quality and duplicate checks enter the index.</p>
+            </div>
+            {!data.total && (
+              <div className="empty">
+                <b>No pages in the NexWeb index match yet.</b>
+                <span>Try fewer or different words, or clear the filters.</span>
+              </div>
+            )}
             {data.results.map(r => <Result key={r.url} r={r} />)}
-          </div>
+          </section>
 
           {(page > 1 || page < totalPages) && (
             <nav className="pagination" aria-label="Result pages">
-              {page > 1 && <a href={link(page - 1)}>Previous</a>}
+              {page > 1 ? <a href={link(page - 1)}>← Previous</a> : <span className="page-off">← Previous</span>}
               <span className="meta">Page {page} of {Math.max(1, totalPages)}</span>
-              {page < totalPages && <a href={link(page + 1)}>Next</a>}
+              {page < totalPages ? <a href={link(page + 1)}>Next →</a> : <span className="page-off">Next →</span>}
             </nav>
           )}
 
           {hasExternal && (
             <section className="external">
-              <h3>Additional Web Results</h3>
-              <p className="note">
-                These results come from {[...new Set(data.external.map(r => r.provider || 'external providers'))].join(', ')}.
-                They are not crawled, indexed or ranked by NexWeb, and they are not stored in the NexWeb index.
-              </p>
-              {data.external.map(r => <Result key={`${r.source}:${r.url}`} r={r} />)}
+              <div className="section-head">
+                <h3>Additional Web Results</h3>
+                <p>
+                  These results come from an external provider. They are not crawled, indexed or ranked by NexWeb, and they are not stored in the NexWeb index.
+                </p>
+              </div>
+              {data.external.map(r => <Result key={r.url} r={r} />)}
             </section>
           )}
           {!hasExternal && page === 1 && (data.externalStatus === 'unavailable' || data.externalStatus === 'rate_limited') && (
             <p className="note">Additional external results are not available right now. NexWeb results above are not affected.</p>
           )}
-        </>
+        </div>
       )}
     </main>
   );

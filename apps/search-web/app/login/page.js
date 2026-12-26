@@ -4,10 +4,8 @@ import { Suspense, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 
 function LoginForm() {
-  const [mode, setMode] = useState('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const router = useRouter();
@@ -22,11 +20,10 @@ function LoginForm() {
     setBusy(true);
     setError('');
     try {
-      const body = mode === 'login' ? { email, password } : { email, password, name };
-      const res = await fetch('/api/v1/auth/' + mode, {
+      const res = await fetch('/api/v1/auth/login', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(body),
+        body: JSON.stringify({ email, password }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Request failed');
@@ -40,37 +37,30 @@ function LoginForm() {
   }
 
   return (
-    <div className="card" style={{ maxWidth: 420, width: '100%', textAlign: 'left' }}>
-      <div className="tabs">
-        <button type="button" className={mode === 'login' ? 'active' : ''} onClick={() => { setMode('login'); setError(''); }}>Sign in</button>
-        <button type="button" className={mode === 'register' ? 'active' : ''} onClick={() => { setMode('register'); setError(''); }}>Create account</button>
-      </div>
+    <div className="card login-card">
+      <h1>Sign in</h1>
+      <p className="note">For the Admin dashboard and the Webmaster portal only. Searching does not need an account.</p>
       <form onSubmit={submit} className="plain">
-        {mode === 'register' && (
-          <div className="row">
-            <input type="text" placeholder="Name (optional)" value={name} onChange={e => setName(e.target.value)} maxLength={120} autoComplete="name" />
-          </div>
-        )}
         <div className="row">
           <input type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} required maxLength={255} autoComplete="email" />
         </div>
         <div className="row">
-          <input type="password" placeholder={mode === 'register' ? 'Password (at least 10 characters)' : 'Password'} value={password} onChange={e => setPassword(e.target.value)} required minLength={mode === 'register' ? 10 : 1} maxLength={200} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} />
+          <input type="password" placeholder="Password" value={password} onChange={e => setPassword(e.target.value)} required maxLength={200} autoComplete="current-password" />
         </div>
         {error && <p className="alert" role="alert">{error}</p>}
         <div className="row">
-          <button className="btn" type="submit" disabled={busy}>{busy ? 'Please wait...' : mode === 'login' ? 'Sign in' : 'Create account'}</button>
+          <button className="btn wide" type="submit" disabled={busy}>{busy ? 'Please wait...' : 'Sign in'}</button>
         </div>
       </form>
-      <p className="note">Webmaster accounts manage site verification, sitemap submission and index status.</p>
+      <p className="note">No account? Ask an administrator. Search remains open to everyone with no sign-up.</p>
     </div>
   );
 }
 
 export default function Login() {
   return (
-    <main className="home">
-      <img src="/logo.png" alt="NexWeb" width="300" height="90" />
+    <main className="home auth">
+      <a href="/"><img className="hero-logo small" src="/logo.png" alt="NexWeb" width="260" height="102" /></a>
       <Suspense fallback={<p className="note">Loading...</p>}>
         <LoginForm />
       </Suspense>

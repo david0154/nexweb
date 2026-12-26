@@ -2,19 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert';
 import { dedupeExternal, isProviderEnabled, defaultProviderSettings, PROVIDERS } from '../services/provider-service/index.js';
 
-test('DuckDuckGo is a known, optional external provider, disabled by default', () => {
+test('DuckDuckGo is an external provider, on by default for early coverage', () => {
   const ddg = PROVIDERS.find(p => p.name === 'duckduckgo');
   assert.ok(ddg);
   assert.equal(ddg.envFlag, 'DDG_ENABLED');
   const prev = process.env.DDG_ENABLED;
   delete process.env.DDG_ENABLED;
-  assert.equal(defaultProviderSettings().duckduckgo, false);
-  assert.equal(isProviderEnabled(ddg), false);
-  process.env.DDG_ENABLED = 'true';
   assert.equal(defaultProviderSettings().duckduckgo, true);
   assert.equal(isProviderEnabled(ddg), true);
+  process.env.DDG_ENABLED = 'false';
+  assert.equal(defaultProviderSettings().duckduckgo, false);
+  assert.equal(isProviderEnabled(ddg), false);
   // A dashboard override wins over the environment default.
-  assert.equal(isProviderEnabled(ddg, { duckduckgo: false }), false);
+  assert.equal(isProviderEnabled(ddg, { duckduckgo: true }), true);
   if (prev === undefined) delete process.env.DDG_ENABLED; else process.env.DDG_ENABLED = prev;
 });
 

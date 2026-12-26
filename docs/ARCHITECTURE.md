@@ -16,7 +16,7 @@ Libraries used in-process by the API:
 |---|---|
 | `services/search-service` | Builds the OpenSearch query, runs internal search, calls the ranking service, then requests optional external providers and records analytics. |
 | `services/ranking-service` | Pure ranking model (see below). |
-| `services/provider-service` | Provider abstraction, DuckDuckGo Instant Answer adapter, timeout, rate limit, Redis cache, deduplication and failure isolation. |
+| `services/provider-service` | Early-stage external provider abstraction (official Instant Answer API adapter), timeout, rate limit, Redis cache, deduplication and failure isolation. Provider names are visible in the admin dashboard only. |
 | `packages/shared` | URL normalization, SSRF-safe fetch, SimHash near-duplicate fingerprints, text quality and spam heuristics, OpenSearch client and index mappings. |
 
 Every module has one job and can be moved to its own process later. The crawler and API have no shared memory and talk only through MySQL, Redis/BullMQ and OpenSearch.
@@ -71,7 +71,7 @@ There are no paid placements. The weights live in `services/ranking-service/inde
 2. Search `nexweb-documents` with BM25. If zero hits and the query has 3+ characters, retry with fuzziness and `minimum_should_match: 70%` and mark `correctedQuery`.
 3. Load link and domain signals for candidates in two batched OpenSearch calls (optional; search still works without them).
 4. Re-rank with the ranking service and return the requested page of 10.
-5. On page 1 only, when internal results are fewer than the threshold, ask enabled external providers. The threshold is the admin setting `external_min_results` (default `EXTERNAL_MIN_RESULTS`). Normalize, remove URLs already present in internal results, label each result with provider name and `external: true`.
+5. External providers are on by default and start at the same time as the internal search, so results arrive faster. On page 1 only, when internal results are fewer than the threshold, the provider result is used. The threshold is the admin setting `external_min_results` (default `EXTERNAL_MIN_RESULTS`). Normalize, remove URLs already present in internal results, label each result with provider name and `external: true`.
 6. Record analytics in OpenSearch and MySQL, and update query suggestions.
 7. Response separates `results` (NexWeb index) and `external` (supplementary providers) and includes `externalProviders` statuses. Provider errors never fail the request.
 
@@ -97,8 +97,7 @@ External results are never written to the NexWeb document index.
 | GET | `/api/v1/search` | public | `q`, `page`, `lang`, `region`, `time`, `safe`, `category` |
 | GET | `/api/v1/suggest` | public | Autocomplete |
 | GET | `/api/v1/search/health` | public | OpenSearch health and provider status |
-| POST | `/api/v1/auth/register` | public | Create webmaster account |
-| POST | `/api/v1/auth/login` | public | Sign in |
+| POST | `/api/v1/auth/login` | public | Sign in (accounts exist only for admin and webmaster portals; search needs no account) |
 | POST | `/api/v1/auth/logout` | cookie | Sign out |
 | GET | `/api/v1/auth/me` | cookie | Current user |
 | POST | `/api/v1/crawler/seeds` | admin | Queue up to 100 seed URLs |
@@ -120,7 +119,8 @@ External results are never written to the NexWeb document index.
 | GET | `/api/v1/admin/providers` | admin | Provider list and state |
 | PATCH | `/api/v1/admin/providers/:name` | admin | Enable or disable a provider, or store provider config (encrypted with `ENCRYPTION_KEY`) |
 | GET/PATCH | `/api/v1/admin/settings` | admin | Read or change allowed settings |
-| GET | `/api/v1/admin/users`, PATCH `/api/v1/admin/users/:id` | admin | List users, disable or enable |
+| GET | `/api/v1/admin/users`, POST `/api/v1/admin/users`, PATCH `/api/v1/admin/users/:id` | admin | List users, create an admin or webmaster account, disable or enable |
+| GET | `/api/v1/admin/analytics` | admin | 14-day search analytics: daily searches, top queries, zero-result queries, top domains |
 | GET/POST/DELETE | `/api/v1/admin/blocked-domains` | admin | Blocked domains (blocking removes documents) |
 | GET | `/api/v1/admin/spam-reports` | admin | High-spam documents |
 | GET | `/api/v1/admin/removal-requests`, POST `/api/v1/admin/removal-requests/:id` | admin | Review removal requests (`approved` or `rejected`) |

@@ -1,4 +1,4 @@
-import { requireAdmin } from '../auth.js';
+import { requireAdmin, hashPassword } from '../auth.js';
 import { auditReq } from '../audit.js';
 import { crawlQueue, seedsQueue, redis } from '../queues.js';
 import { PROVIDERS, defaultProviderSettings } from '../../provider-service/index.js';
@@ -220,10 +220,74 @@ export default async function adminRoutes(app) {
     return { settings: await db.systemSetting.findMany({ orderBy: { key: 'asc' } }) };
   });
 
+  // ----- Search analytics (last 14 days from the analytics index) -----
+  app.get('/api/v1/admin/analytics', guard, async () => {
+    const empty = { available: false, windowDays: 14, daily: [], topQueries: [], zeroResultQueries: [], topDomains: [], totals: { searches: 0, externalResults: 0, avgTookMs: 0 } };
+    try {
+      const { body } = await os.search({
+        index: NAMES.analytics,
+        size: 0,
+        body: {
+          query: { range: { createdAt: { gte: 'now-14d' } } },
+          aggs: {
+            perDay: {
+              date_histogram: { field: 'createdAt', calendar_interval: 'day', min_doc_count: 0, extended_bounds: { min: 'now-13d/d', max: 'now/d' } },
+              aggs: { external: { sum: { field: 'externalCount' } } },
+            },
+            topQueries: { terms: { field: 'normalized', size: 10 } },
+            zeroResults: { filter: { term: { resultCount: 0 } }, aggs: { q: { terms: { field: 'normalized', size: 8 } } } },
+            topDomains: { terms: { field: 'domains', size: 10 } },
+            external: { sum: { field: 'externalCount' } },
+            avgTook: { avg: { field: 'tookMs' } },
+          },
+        },
+      });
+      const aggs = body.aggregations || {};
+      return {
+        available: true,
+        windowDays: 14,
+        totals: { searches: body.hits.total?.value ?? 0, externalResults: aggs.external?.value ?? 0, avgTookMs: Math.round(aggs.avgTook?.value || 0) },
+        daily: (aggs.perDay?.buckets || []).map(b => ({ date: b.key_as_string || new Date(b.key).toISOString().slice(0, 10), searches: b.doc_count, externalResults: b.external?.value ?? 0 })),
+        topQueries: (aggs.topQueries?.buckets || []).map(b => ({ query: b.key, searches: b.doc_count })),
+        zeroResultQueries: (aggs.zeroResults?.q?.buckets || []).map(b => ({ query: b.key, searches: b.doc_count })),
+        topDomains: (aggs.topDomains?.buckets || []).map(b => ({ domain: b.key, appearances: b.doc_count })),
+      };
+    } catch {
+      return empty;
+    }
+  });
+
   // ----- Users -----
   app.get('/api/v1/admin/users', guard, async () => {
     const users = await db.user.findMany({ orderBy: { createdAt: 'desc' }, take: 200, select: { id: true, email: true, name: true, role: true, status: true, createdAt: true } });
     return { users };
+  });
+
+  app.post('/api/v1/admin/users', {
+    ...guard,
+    schema: {
+      body: {
+        type: 'object', required: ['email', 'password'], additionalProperties: false,
+        properties: {
+          email: { type: 'string', maxLength: 255 },
+          password: { type: 'string', maxLength: 200 },
+          name: { type: 'string', maxLength: 120 },
+          role: { type: 'string', enum: ['webmaster', 'admin'], default: 'webmaster' },
+        },
+      },
+    },
+  }, async (req, reply) => {
+    const email = String(req.body.email).trim().toLowerCase();
+    const password = String(req.body.password);
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return reply.code(400).send({ error: 'Enter a valid email address', code: 'INVALID_EMAIL' });
+    if (password.length < 10) return reply.code(400).send({ error: 'Password must be at least 10 characters', code: 'WEAK_PASSWORD' });
+    const exists = await db.user.findUnique({ where: { email } });
+    if (exists) return reply.code(409).send({ error: 'An account with this email already exists', code: 'EMAIL_TAKEN' });
+    const user = await db.user.create({
+      data: { email, name: String(req.body.name || '').trim().slice(0, 120) || null, passwordHash: await hashPassword(password), role: req.body.role || 'webmaster' },
+    });
+    await auditReq(db, req, 'admin.user.create', email, { role: user.role });
+    return reply.code(201).send({ user: { id: user.id, email: user.email, name: user.name, role: user.role, status: user.status, createdAt: user.createdAt } });
   });
 
   app.patch('/api/v1/admin/users/:id', {

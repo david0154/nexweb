@@ -68,15 +68,18 @@ export const PROVIDERS = [
   },
 ];
 
+// External providers are ON by default so a new NexWeb instance gives useful
+// results while its own index is still growing. Set DDG_ENABLED=false to turn
+// the provider off. The admin dashboard can override this setting.
 export function defaultProviderSettings() {
   const out = {};
-  for (const p of PROVIDERS) out[p.name] = process.env[p.envFlag] === 'true';
+  for (const p of PROVIDERS) out[p.name] = process.env[p.envFlag] !== 'false';
   return out;
 }
 
 export function isProviderEnabled(provider, overrides = {}) {
   if (typeof overrides?.[provider.name] === 'boolean') return overrides[provider.name];
-  return process.env[provider.envFlag] === 'true';
+  return process.env[provider.envFlag] !== 'false';
 }
 
 // Remove URLs that already exist in NexWeb's internal results.

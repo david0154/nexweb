@@ -73,7 +73,13 @@ export default function SearchBox({ q = '', compact = false }) {
   }
 
   return (
-    <form className="search" action="/search" role="search" ref={box} onSubmit={() => remember(value.trim())}>
+    <form className={`search${compact ? ' compact' : ''}`} action="/search" role="search" ref={box} onSubmit={() => remember(value.trim())}>
+      <span className="search-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-3.5-3.5" />
+        </svg>
+      </span>
       <input
         name="q"
         value={value}
@@ -86,11 +92,17 @@ export default function SearchBox({ q = '', compact = false }) {
         autoComplete="off"
         autoFocus={!compact}
       />
-      <button>Search</button>
+      <button type="submit">Search</button>
       {open && suggestions.length > 0 && (
         <div className="suggest" role="listbox">
           {suggestions.map(s => (
-            <button type="button" key={s} role="option" onClick={() => choose(s)}>{s}</button>
+            <button type="button" key={s} role="option" onClick={() => choose(s)}>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.5-3.5" />
+              </svg>
+              {s}
+            </button>
           ))}
         </div>
       )}

@@ -48,11 +48,11 @@ Copy `.env.example` to `.env` and set the values. Never commit `.env`.
 
 | Variable | Default | Used by | Description |
 |---|---|---|---|
-| `DDG_ENABLED` | `false` | API | Enable the DuckDuckGo Instant Answer API as a supplementary provider. The admin dashboard can override this setting. |
+| `DDG_ENABLED` | `true` | API | Enable the early-stage external provider (official Instant Answer API) for supplementary results. On by default so new instances have useful results while the NexWeb index grows. Set `false` to disable. The admin dashboard can override this setting. |
 | `DDG_TIMEOUT_MS` | `3000` | API | Timeout for a provider request. |
 | `DDG_RATE_PER_MIN` | `30` | API | Maximum provider requests per minute. |
 | `DDG_CACHE_TTL_SEC` | `3600` | API | Cache lifetime for provider responses in Redis. |
-| `EXTERNAL_MIN_RESULTS` | `5` | API | Default minimum internal results. External results are requested on page 1 only when NexWeb returns fewer internal results than this number. The admin setting `external_min_results` overrides it. |
+| `EXTERNAL_MIN_RESULTS` | `10` | API | Default minimum internal results. External results are requested on page 1 only when NexWeb returns fewer internal results than this number. The admin setting `external_min_results` overrides it. |
 | `SAFE_SEARCH_DEFAULT` | `moderate` | API | Default Safe Search level when a request does not choose one: `off`, `moderate` or `strict`. The admin setting `safe_search_default` overrides it. |
 
 ## Web app

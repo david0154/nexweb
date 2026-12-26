@@ -85,7 +85,7 @@ async function enrich(hits) {
   }));
 }
 
-async function recordAnalytics({ q, page, total, external, tookMs, lang }) {
+async function recordAnalytics({ q, page, total, external, tookMs, lang, domains = [] }) {
   const normalized = q.toLowerCase();
   try {
     await os.index({
@@ -98,7 +98,7 @@ async function recordAnalytics({ q, page, total, external, tookMs, lang }) {
         page,
         lang: lang || null,
         tookMs,
-        domains: [...new Set(external.map(r => r.domain).filter(Boolean))].slice(0, 20),
+        domains: [...new Set(domains.filter(Boolean))].slice(0, 20),
         createdAt: new Date(),
       },
     });
@@ -143,6 +143,14 @@ export async function searchWeb({
   }
   const pageNum = Math.max(1, Math.min(MAX_PAGE, Number(page) || 1));
 
+  // External providers run at the same time as the internal search, so early
+  // NexWeb results come faster. They are used only on page 1 and only when the
+  // internal index has fewer results than the threshold.
+  const overrides = providerOverrides || defaultProviderSettings();
+  const minInternal = externalMinResults != null ? externalMinResults : +(process.env.EXTERNAL_MIN_RESULTS || 10);
+  const wantExternal = pageNum === 1 && Object.values(overrides || {}).some(Boolean);
+  const externalPromise = wantExternal ? externalSearch(q, [], { overrides }).catch(() => null) : null;
+
   let body = await fetchCandidates({ q, page: pageNum, lang, region, time, safe });
   let total = body.hits.total?.value ?? 0;
   let correctedQuery = null;
@@ -172,25 +180,31 @@ export async function searchWeb({
   }));
 
   // External providers are supplementary only.
-  const overrides = providerOverrides || defaultProviderSettings();
-  const minInternal = externalMinResults != null ? externalMinResults : +(process.env.EXTERNAL_MIN_RESULTS || 5);
   let external = [];
   let externalProviders = [];
   let externalStatus = 'not_requested';
   if (pageNum === 1 && total < minInternal) {
-    const providerResult = await externalSearch(q, results.map(r => r.url), { overrides });
-    external = dedupeExternal(results.map(r => r.url), providerResult.results);
-    externalProviders = providerResult.providers;
-    const enabled = providerResult.providers.some(p => p.status !== 'disabled');
-    if (!enabled) externalStatus = 'disabled';
-    else if (external.length) externalStatus = 'ok';
-    else if (providerResult.providers.some(p => p.status === 'rate_limited')) externalStatus = 'rate_limited';
-    else if (providerResult.providers.some(p => p.status === 'timeout' || p.status === 'error')) externalStatus = 'unavailable';
-    else externalStatus = 'no_results';
+    if (!wantExternal) {
+      externalStatus = 'disabled';
+    } else {
+      const providerResult = await externalPromise;
+      if (!providerResult) {
+        externalStatus = 'unavailable';
+      } else {
+        external = dedupeExternal(results.map(r => r.url), providerResult.results);
+        externalProviders = providerResult.providers;
+        const enabled = providerResult.providers.some(p => p.status !== 'disabled');
+        if (!enabled) externalStatus = 'disabled';
+        else if (external.length) externalStatus = 'ok';
+        else if (providerResult.providers.some(p => p.status === 'rate_limited')) externalStatus = 'rate_limited';
+        else if (providerResult.providers.some(p => p.status === 'timeout' || p.status === 'error')) externalStatus = 'unavailable';
+        else externalStatus = 'no_results';
+      }
+    }
   }
 
   const tookMs = Date.now() - started;
-  recordAnalytics({ q, page: pageNum, total, external, tookMs, lang }).catch(() => {});
+  recordAnalytics({ q, page: pageNum, total, external, tookMs, lang, domains: results.map(r => r.domain) }).catch(() => {});
 
   return {
     query: q,

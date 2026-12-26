@@ -15,7 +15,7 @@ export function validateSetting(key, value) {
   return { ok: true };
 }
 
-export function parseMinExternalResults(value, fallback = 5) {
+export function parseMinExternalResults(value, fallback = 10) {
   const n = Number(value);
   return Number.isInteger(n) && n >= 0 && n <= 50 ? n : fallback;
 }

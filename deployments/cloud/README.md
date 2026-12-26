@@ -22,8 +22,10 @@ On an Ubuntu VM (Oracle Cloud Always Free works):
 ```bash
 # Docker Engine + Compose plugin, then:
 git clone <your-repo> nexweb && cd nexweb
-cp .env.example .env
+cp deployments/cloud/env.example .env
 ```
+
+A ready-made cloud environment file is in [env.example](env.example). Fill the empty values.
 
 Fill `.env`:
 
@@ -44,7 +46,8 @@ TRUST_PROXY=true
 Start the cloud stack (API, crawler, web; external data services):
 
 ```bash
-docker compose -f deployments/cloud/docker-compose.yml up -d --build
+npm run cloud:up
+# same as: docker compose -f deployments/cloud/docker-compose.yml up -d --build
 ```
 
 Open port 3000 (or put nginx/Caddy with HTTPS in front). On Oracle Cloud, open the port in the VCN security list and in the instance firewall (`sudo iptables` or `ufw`). Scale crawler workers with `--scale crawler=2` on the same command.
@@ -53,9 +56,11 @@ Hosted OpenSearch alternatives you can set as `OPENSEARCH_URL`: OpenSearch Servi
 
 ## 3. Vercel (web app)
 
-Import the repository in Vercel and set:
+[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2Fnexuzy%2Fnexweb&root-directory=apps%2Fsearch-web&env=API_URL)
 
-- **Root Directory**: `apps/search-web`
+Use the button, or import the repository in Vercel and set:
+
+- **Root Directory**: `apps/search-web` (a `vercel.json` in that folder sets the framework and build command)
 - **Framework Preset**: Next.js
 - **Environment Variable**: `API_URL=https://api.your-domain.example` (the public HTTPS address of the API container behind your reverse proxy; use the internal tunnel or public IP URL if no domain yet).
 
