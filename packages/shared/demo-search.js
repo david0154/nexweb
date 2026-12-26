@@ -152,12 +152,13 @@ function matchMulti(doc, mm) {
     for (const [base, w] of weights) {
       const toks = tokenize(asArray(doc[base]).join(' '));
       let hit = toks.filter(x => x === t).length;
+      if (!hit) hit = toks.filter(x => x.startsWith(t) || t.startsWith(x)).length;
       if (!hit && fuzzy) hit = toks.filter(x => near(x, t)).length;
       if (hit) best = Math.max(best, w * 2 + Math.min(hit, 3));
     }
     if (best) { matched++; score += best; }
   }
-  const need = fuzzy ? 0.7 : 0.6;
+  const need = fuzzy ? 0.4 : 0.25;
   return { ok: matched > 0 && matched / terms.length >= need - 1e-9, score };
 }
 

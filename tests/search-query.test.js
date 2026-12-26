@@ -52,7 +52,7 @@ test('safe search filters adult documents and spam thresholds', () => {
 test('fuzzy fallback relaxes matching', () => {
   const q = buildSearchQuery({ q: 'serch engin', fuzzy: true });
   assert.equal(q.bool.must[0].multi_match.fuzziness, 'AUTO');
-  assert.equal(q.bool.must[0].multi_match.minimum_should_match, '70%');
+  assert.equal(q.bool.must[0].multi_match.minimum_should_match, '50%');
 });
 
 test('page size is ten', () => {

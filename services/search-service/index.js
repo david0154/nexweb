@@ -34,7 +34,7 @@ export function buildSearchQuery({ q, lang = '', region = '', time = '', safe = 
     type: 'best_fields',
     operator: 'or',
     minimum_should_match: '60%',
-    ...(fuzzy ? { fuzziness: 'AUTO', minimum_should_match: '70%' } : {}),
+    ...(fuzzy ? { fuzziness: 'AUTO', minimum_should_match: '50%' } : { minimum_should_match: '40%' }),
   };
   const filter = [];
   const siteQuery = String(q).toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
@@ -174,12 +174,24 @@ export async function searchWeb({
   let body = await fetchCandidates({ q, page: pageNum, lang, region, time, safe, category });
   let total = body.hits.total?.value ?? 0;
   let correctedQuery = null;
-  if (total === 0 && q.length >= 3) {
+  // Try fuzzy matching when few or no results are found.
+  if (total < 5 && q.length >= 2) {
     const fuzzyBody = await fetchCandidates({ q, page: pageNum, lang, region, time, safe, category, fuzzy: true });
     const fuzzyTotal = fuzzyBody.hits.total?.value ?? 0;
-    if (fuzzyTotal > 0) {
+    if (fuzzyTotal > total) {
       body = fuzzyBody;
       total = fuzzyTotal;
+      correctedQuery = q;
+    }
+  }
+  // If still few results, try a shorter prefix of the query.
+  if (total < 3 && q.length >= 4) {
+    const prefix = q.slice(0, Math.max(3, Math.floor(q.length * 0.6)));
+    const prefixBody = await fetchCandidates({ q: prefix, page: pageNum, lang, region, time, safe, category });
+    const prefixTotal = prefixBody.hits.total?.value ?? 0;
+    if (prefixTotal > total) {
+      body = prefixBody;
+      total = prefixTotal;
       correctedQuery = q;
     }
   }
