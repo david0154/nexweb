@@ -20,6 +20,7 @@ export default function Home() {
       <div className="links">
         <a href="/about">How NexWeb works</a>
         <a href="/privacy">Privacy</a>
+        <a href="/terms">Terms</a>
         <a href="/webmaster">Webmaster portal</a>
       </div>
     </main>

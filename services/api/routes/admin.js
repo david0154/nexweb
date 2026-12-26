@@ -284,7 +284,7 @@ export default async function adminRoutes(app) {
     const exists = await db.user.findUnique({ where: { email } });
     if (exists) return reply.code(409).send({ error: 'An account with this email already exists', code: 'EMAIL_TAKEN' });
     const user = await db.user.create({
-      data: { email, name: String(req.body.name || '').trim().slice(0, 120) || null, passwordHash: await hashPassword(password), role: req.body.role || 'webmaster' },
+      data: { email, name: String(req.body.name || '').trim().slice(0, 120) || null, passwordHash: await hashPassword(password), role: req.body.role || 'webmaster', emailVerifiedAt: new Date() },
     });
     await auditReq(db, req, 'admin.user.create', email, { role: user.role });
     return reply.code(201).send({ user: { id: user.id, email: user.email, name: user.name, role: user.role, status: user.status, createdAt: user.createdAt } });

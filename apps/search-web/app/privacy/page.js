@@ -1,15 +1,37 @@
-export const metadata = { title: 'NexWeb Privacy' };
+export const metadata = { title: 'NexWeb Privacy Policy' };
 
 export default function Privacy() {
   return (
-    <main className="prose">
-      <h1>Privacy at NexWeb</h1>
-      <p>NexWeb does not require an account to search.</p>
-      <p>We store search analytics with the query text, result counts, page number, response time and a one-way hash of the IP address. We use this data to measure and improve search quality and to build autocomplete suggestions.</p>
-      <p>Recent searches shown in the search box are kept only in your browser&apos;s local storage. They are not sent to NexWeb except when you submit a search or request suggestions.</p>
-      <p>Optional external providers receive the search query when NexWeb requests supplementary results. Those requests are cached for a limited time. External results are never stored in the NexWeb index.</p>
-      <p>Accounts on the Webmaster portal use a secure HTTP-only session cookie and an Argon2id password hash.</p>
-      <p><a href="/">Back to search</a></p>
+    <main className="content-page">
+      <article className="prose">
+        <span className="eyebrow">NexWeb</span>
+        <h1>Privacy Policy</h1>
+        <p className="lead">NexWeb aims to provide useful search without requiring an account.</p>
+
+        <h2>Searches</h2>
+        <p>You can search without signing in. NexWeb stores limited search analytics, such as the query text, result count, page number and response time. We use this data to improve search quality and suggestions.</p>
+        <p>We store a one-way hash of the IP address for abuse control and service measurements. We do not use it to identify you.</p>
+
+        <h2>Browser storage</h2>
+        <p>Recent searches may stay in your browser&apos;s local storage. You can remove them by clearing the site data in your browser. They are not sent to NexWeb unless you use the search or suggestion feature.</p>
+
+        <h2>External results</h2>
+        <p>When NexWeb has few internal results, it may request supplementary results from an external provider. These results are shown in a separate section and are not stored in the NexWeb index.</p>
+
+        <h2>Accounts and the Webmaster Portal</h2>
+        <p>Account data includes your name, email address, password hash, sessions and website submissions. Passwords are stored as Argon2id hashes. Session cookies are HTTP-only. Email verification and password reset links use short-lived, single-use tokens.</p>
+
+        <h2>Emails</h2>
+        <p>We use your email address for account verification, password recovery and important security notices. We do not use it for marketing unless you separately agree.</p>
+
+        <h2>Security and retention</h2>
+        <p>We use access controls, rate limits, CSRF protection and encrypted secrets where configured. We keep data only for as long as it supports the service, security, legal duties or account features.</p>
+
+        <h2>Your choices</h2>
+        <p>You may stop using the service, clear browser storage, or ask the project operator about account data linked to your email. Some records may need to remain for security or legal reasons.</p>
+
+        <p className="page-links"><a href="/terms">Terms of Use</a><a href="/">Back to search</a></p>
+      </article>
     </main>
   );
 }

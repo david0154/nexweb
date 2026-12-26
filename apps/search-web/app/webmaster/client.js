@@ -143,6 +143,7 @@ export default function WebmasterClient({ user }) {
         <a href="/"><img src="/logo.png" alt="NexWeb home" width="160" height="48" /></a>
         <b>Webmaster Portal</b>
         <span className="meta" style={{ marginLeft: 'auto' }}>{user.email}</span>
+        <a href="/account">Account</a>
         {user.role === 'admin' && <a href="/admin">Admin</a>}
         <button className="btn ghost small" onClick={logout}>Sign out</button>
       </header>

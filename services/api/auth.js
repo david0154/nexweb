@@ -4,11 +4,29 @@ import { sha } from '../../packages/shared/index.js';
 
 export const SESSION_COOKIE = 'nexweb_session';
 export const CSRF_COOKIE = 'nexweb_csrf';
+export const EMAIL_VERIFICATION_HOURS = 24;
+export const PASSWORD_RESET_HOURS = 1;
 const SESSION_DAYS = 7;
 const ARGON_OPTIONS = { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 };
 
 export function hashPassword(password) {
   return argon2.hash(password, ARGON_OPTIONS);
+}
+
+export function passwordError(password) {
+  const value = String(password || '');
+  if (value.length < 10) return 'Password must be at least 10 characters.';
+  if (value.length > 200) return 'Password must be at most 200 characters.';
+  if (!/[a-z]/.test(value)) return 'Password must contain a lowercase letter.';
+  if (!/[A-Z]/.test(value)) return 'Password must contain an uppercase letter.';
+  if (!/[0-9]/.test(value)) return 'Password must contain a number.';
+  if (!/[^A-Za-z0-9]/.test(value)) return 'Password must contain a symbol.';
+  return null;
+}
+
+export function newToken() {
+  const raw = randomBytes(32).toString('base64url');
+  return { raw, hash: sha(raw) };
 }
 
 export async function verifyPassword(hash, password) {
@@ -20,7 +38,9 @@ export async function verifyPassword(hash, password) {
 }
 
 export function publicUser(user) {
-  return { id: user.id, email: user.email, name: user.name, role: user.role };
+  const result = { id: user.id, email: user.email, name: user.name, role: user.role };
+  if (Object.prototype.hasOwnProperty.call(user, 'emailVerifiedAt')) result.emailVerified = !!user.emailVerifiedAt;
+  return result;
 }
 
 const safeEqual = (a, b) => {
@@ -68,7 +88,7 @@ export async function getSession(req) {
   let session = null;
   if (token) {
     try {
-      const row = await req.server.db.userSession.findUnique({ where: { id: sha(token) }, include: { user: true } });
+          const row = await req.server.db.userSession.findUnique({ where: { id: sha(token) }, include: { user: true } });
       if (row && row.expiresAt > new Date() && row.user.status === 'active') session = row;
     } catch {}
   }
@@ -76,7 +96,7 @@ export async function getSession(req) {
   return session;
 }
 
-function csrfOk(req, session) {
+export function csrfOk(req, session) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return true;
   return safeEqual(req.headers['x-csrf-token'], session.csrfToken);
 }
@@ -85,6 +105,7 @@ function csrfOk(req, session) {
 export async function requireUser(req, reply) {
   const session = await getSession(req);
   if (!session) return reply.code(401).send({ error: 'Sign in required', code: 'UNAUTHENTICATED' });
+  if (!session.user.emailVerifiedAt) return reply.code(403).send({ error: 'Verify your email before using the Webmaster Portal', code: 'EMAIL_NOT_VERIFIED' });
   if (!csrfOk(req, session)) return reply.code(403).send({ error: 'Invalid CSRF token', code: 'CSRF_FAILED' });
 }
 
@@ -112,7 +133,7 @@ export async function ensureAdminSeed(db, log = console) {
     const existing = await db.user.findUnique({ where: { email } });
     if (existing) return;
     await db.user.create({
-      data: { email, name: 'Administrator', passwordHash: await hashPassword(password), role: 'admin' },
+      data: { email, name: 'Administrator', passwordHash: await hashPassword(password), role: 'admin', emailVerifiedAt: new Date() },
     });
     log.info?.('Created bootstrap admin account for ' + email);
   } catch (e) {

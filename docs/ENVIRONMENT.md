@@ -28,6 +28,14 @@ Copy `.env.example` to `.env` and set the values. Never commit `.env`.
 | `WEB_ORIGIN` | empty | API | Comma separated list of browser origins allowed by CORS. Leave empty when the bundled web app uses its same-origin proxy. |
 | `TRUST_PROXY` | `false` | API | Set to `true` when a reverse proxy forwards `X-Forwarded-For`. Needed for correct client IPs in logs and rate limits. |
 | `COOKIE_SECURE` | `false` | API | Set to `true` when the site is served over HTTPS. Session cookies then carry the `Secure` flag. |
+| `APP_URL` | `http://localhost:3000` | API | Public URL used in email verification and password reset links. |
+| `SMTP_HOST` | empty | API | SMTP server host. Required to send account emails. |
+| `SMTP_PORT` | `587` | API | SMTP server port. |
+| `SMTP_SECURE` | `false` | API | Use `true` for implicit TLS, normally port 465. |
+| `SMTP_USER` | empty | API | SMTP username. |
+| `SMTP_PASSWORD` | empty | API | SMTP password. |
+| `SMTP_FROM_NAME` | `NexWeb` | API | Sender display name. |
+| `SMTP_FROM_EMAIL` | empty | API | Sender email address. |
 | `LOG_LEVEL` | `info` | API | Fastify log level (`fatal`, `error`, `warn`, `info`, `debug`, `trace`). |
 
 ## Crawler

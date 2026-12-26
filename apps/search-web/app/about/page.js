@@ -2,14 +2,31 @@ export const metadata = { title: 'About NexWeb' };
 
 export default function About() {
   return (
-    <main className="prose">
-      <h1>About NexWeb</h1>
-      <p>NexWeb is an independent, open-source web search engine developed by Nexuzy Lab.</p>
-      <p>NexWeb runs its own web crawler, stores page metadata in MySQL, and keeps its searchable documents in its own OpenSearch index. Results are ranked by the NexWeb ranking service using query relevance, title and content match, content quality, link signals, freshness, language and spam checks.</p>
-      <p>NexWeb does not accept paid placements. You do not need an account to search. Accounts exist only for the Admin dashboard and the Webmaster portal.</p>
-      <p>While the NexWeb index is still growing, supplementary results from an external provider appear in a separate section labelled &quot;Additional Web Results&quot;. They are clearly marked as external and are never copied into the NexWeb index. An admin can turn this provider off at any time.</p>
-      <p>The crawler obeys robots.txt, crawl delays and domain policies. It never bypasses CAPTCHAs, logins or paywalls.</p>
-      <p><a href="/">Back to search</a></p>
+    <main className="content-page">
+      <article className="prose">
+        <span className="eyebrow">Independent web search</span>
+        <h1>About NexWeb</h1>
+        <p className="lead">A focused search engine built around its own crawler, index and ranking system.</p>
+
+        <h2>Our goal</h2>
+        <p>NexWeb is an independent, open-source web search engine developed by Nexuzy Lab. It aims to make web search useful, clear and free from paid placements.</p>
+
+        <h2>How it works</h2>
+        <p>NexWeb crawls public pages, extracts useful page information and stores searchable documents in its own index. Its ranking system considers query match, titles, content quality, links, freshness, language and spam signals.</p>
+        <div className="feature-list">
+          <div><b>Own index</b><span>Pages are crawled, checked and ranked by NexWeb.</span></div>
+          <div><b>Clear results</b><span>External results stay separate and are clearly marked.</span></div>
+          <div><b>Respectful crawler</b><span>The crawler follows robots.txt, crawl delays and domain policies.</span></div>
+        </div>
+
+        <h2>Search without an account</h2>
+        <p>You do not need an account to search. Accounts are only for the Webmaster Portal and account settings. The crawler does not bypass CAPTCHAs, logins or paywalls.</p>
+
+        <h2>Early-stage coverage</h2>
+        <p>While the NexWeb index grows, supplementary results may appear in an Additional Web Results section. They are not crawled, ranked or stored as part of the NexWeb index. An administrator can disable this feature.</p>
+
+        <p className="page-links"><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Use</a><a href="/">Back to search</a></p>
+      </article>
     </main>
   );
 }

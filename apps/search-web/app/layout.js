@@ -17,7 +17,6 @@ export default function Layout({ children }) {
             <a href="/about">About</a>
             <a href="/privacy">Privacy</a>
             <a href="/webmaster">Webmaster</a>
-            <a href="/admin">Admin</a>
           </nav>
           <span>Developed by <a href="https://nexuzy.in">Nexuzy Lab</a></span>
         </footer>
