@@ -300,7 +300,7 @@ export function createDemoClient() {
   for (const a of ALIASES) bucket(a);
   const docs = bucket('nexweb-documents');
   for (const d of SEED_DOCUMENTS) {
-    const record = { httpStatus: 200, spamScore: 0.05, adult: false, lastModified: d.crawledAt, indexedAt: d.crawledAt, category: demoCategory(d), ...d, _id: d.url };
+    const record = { httpStatus: 200, spamScore: 0.05, adult: false, lastModified: d.crawledAt, indexedAt: d.crawledAt, category: demoCategory(d), domain: new URL(d.url).hostname, ...d, _id: d.url };
     docs.set(d.url, record);
   }
   const suggestions = bucket('nexweb-suggestions');

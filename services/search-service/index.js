@@ -13,6 +13,19 @@ const SEARCH_FIELDS = [
   'domain^5', 'url^3',
 ];
 
+// Only clear website names get a bare-name domain boost. Other one-word
+// searches, such as "news" or "python", keep normal keyword ranking.
+const BARE_WEBSITE_DOMAINS = {
+  youtube: ['youtube.com', 'www.youtube.com'],
+  facebook: ['facebook.com', 'www.facebook.com'],
+  github: ['github.com', 'www.github.com'],
+  wikipedia: ['wikipedia.org', 'www.wikipedia.org'],
+  nexuzy: ['nexuzy.in', 'www.nexuzy.in'],
+  devilone: ['devilone.in', 'www.devilone.in'],
+  hypechats: ['hypechats.com', 'www.hypechats.com'],
+  hotelrajsonia: ['hotelrajsonia.in', 'www.hotelrajsonia.in'],
+};
+
 // Build the OpenSearch DSL for an internal search. Exported for tests.
 export function buildSearchQuery({ q, lang = '', region = '', time = '', safe = 'moderate', category = 'all', fuzzy = false }) {
   const multiMatch = {
@@ -31,6 +44,18 @@ export function buildSearchQuery({ q, lang = '', region = '', time = '', safe = 
     { term: { url: `https://${siteQuery}/` } },
     { term: { url: `https://www.${siteQuery}/` } },
   ] : [];
+  // A one-word query can be a bare website name, such as "youtube". Boost its
+  // common .com domain, but keep normal text matches in the result set.
+  const bareName = siteQuery.replace(/^www\./, '');
+  const knownDomains = BARE_WEBSITE_DOMAINS[bareName] || [];
+  const bareDomainShould = knownDomains.map(domain => ({
+    term: { domain: { value: domain, boost: 20 } },
+  }));
+  const phraseShould = q.trim().split(/\s+/).length > 1 ? [
+    { match_phrase: { title: { query: q, boost: 4 } } },
+    { match_phrase: { description: { query: q, boost: 2 } } },
+    { match_phrase: { text: { query: q, boost: 1.5 } } },
+  ] : [];
   if (lang) filter.push({ term: { language: lang } });
   if (region) filter.push({ term: { tld: '.' + String(region).replace(/^\./, '').toLowerCase() } });
   if (time && TIME_RANGES[time]) filter.push({ range: { crawledAt: { gte: TIME_RANGES[time] } } });
@@ -41,7 +66,8 @@ export function buildSearchQuery({ q, lang = '', region = '', time = '', safe = 
     must_not.push({ term: { adult: true } });
     must_not.push({ range: { spamScore: { gte: SAFE_SPAM_LIMIT[safe] } } });
   }
-  return { bool: { must: [{ multi_match: multiMatch }], ...(siteShould.length ? { should: siteShould, minimum_should_match: 0 } : {}), filter, must_not } };
+  const should = [...siteShould, ...bareDomainShould, ...phraseShould];
+  return { bool: { must: [{ multi_match: multiMatch }], ...(should.length ? { should, minimum_should_match: 0 } : {}), filter, must_not } };
 }
 
 async function fetchCandidates({ q, page, lang, region, time, safe, category, fuzzy }) {

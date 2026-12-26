@@ -27,7 +27,17 @@ test('website queries include exact domain and URL matches', () => {
   const q = buildSearchQuery({ q: 'facebook.com' });
   assert.ok(q.bool.should.some(x => x.term?.domain === 'facebook.com'));
   assert.equal(q.bool.minimum_should_match, 0);
+});
 
+test('known bare website names add non-restrictive domain boosts', () => {
+  const q = buildSearchQuery({ q: 'youtube' });
+  assert.ok(q.bool.should.some(x => x.term?.domain?.value === 'youtube.com' && x.term.domain.boost === 20));
+  assert.equal(q.bool.minimum_should_match, 0);
+});
+
+test('unknown bare words do not get website domain boosts', () => {
+  const q = buildSearchQuery({ q: 'python' });
+  assert.equal((q.bool.should || []).some(x => x.term?.domain), false);
 });
 
 test('safe search filters adult documents and spam thresholds', () => {
