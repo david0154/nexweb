@@ -1,9 +1,15 @@
 import { Client } from '@opensearch-project/opensearch';
+import { createDemoClient } from './demo-search.js';
 
-export const os = new Client({
-  node: process.env.OPENSEARCH_URL || 'http://localhost:9200',
-  requestTimeout: 15_000,
-});
+// DEMO_MODE=true swaps OpenSearch for a small in-memory index (local testing
+// only, see scripts/demo.mjs). Production always uses the real client.
+export const DEMO = process.env.DEMO_MODE === 'true';
+export const os = DEMO
+  ? createDemoClient()
+  : new Client({
+      node: process.env.OPENSEARCH_URL || 'http://localhost:9200',
+      requestTimeout: 15_000,
+    });
 
 // Logical index names. Each is an alias that points to a versioned index
 // (for example nexweb-documents-v1) so new mappings can be rolled out safely.

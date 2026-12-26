@@ -33,7 +33,7 @@ export function buildSearchQuery({ q, lang = '', region = '', time = '', safe = 
     must_not.push({ term: { adult: true } });
     must_not.push({ range: { spamScore: { gte: SAFE_SPAM_LIMIT[safe] } } });
   }
-  return { bool: { must: [multiMatch], filter, must_not } };
+  return { bool: { must: [{ multi_match: multiMatch }], filter, must_not } };
 }
 
 async function fetchCandidates({ q, page, lang, region, time, safe, fuzzy }) {

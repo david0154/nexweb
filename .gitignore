@@ -1,3 +1,7 @@
 node_modules
 .next
 .env
+
+# local demo database
+prisma/demo.db
+prisma/demo.db-journal

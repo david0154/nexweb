@@ -4,7 +4,7 @@ import { buildSearchQuery, PAGE_SIZE } from '../services/search-service/index.js
 
 test('base query uses BM25 multi_match with field boosts', () => {
   const q = buildSearchQuery({ q: 'nexweb crawler' });
-  const mm = q.bool.must[0];
+  const mm = q.bool.must[0].multi_match;
   assert.equal(mm.query, 'nexweb crawler');
   assert.equal(mm.type, 'best_fields');
   assert.ok(mm.fields.includes('title^4'));
@@ -33,8 +33,8 @@ test('safe search filters adult documents and spam thresholds', () => {
 
 test('fuzzy fallback relaxes matching', () => {
   const q = buildSearchQuery({ q: 'serch engin', fuzzy: true });
-  assert.equal(q.bool.must[0].fuzziness, 'AUTO');
-  assert.equal(q.bool.must[0].minimum_should_match, '70%');
+  assert.equal(q.bool.must[0].multi_match.fuzziness, 'AUTO');
+  assert.equal(q.bool.must[0].multi_match.minimum_should_match, '70%');
 });
 
 test('page size is ten', () => {

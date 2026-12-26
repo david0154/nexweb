@@ -13,6 +13,7 @@
     "prisma:generate:pg": "prisma generate --schema prisma/schema.postgres.prisma",
     "prisma:push:pg": "prisma db push --schema prisma/schema.postgres.prisma",
     "reindex": "node scripts/reindex.mjs",
+    "demo": "node scripts/demo.mjs",
     "cloud:up": "docker compose -f deployments/cloud/docker-compose.yml up -d --build",
     "cloud:logs": "docker compose -f deployments/cloud/docker-compose.yml logs -f api crawler"
   },
