@@ -44,7 +44,7 @@ export default async function Search({ searchParams }) {
   const region = pick(sp.region, REGIONS.map(x => x[0]));
   const time = pick(sp.time, TIMES.map(x => x[0]));
   const safe = pick(sp.safe, SAFE.map(x => x[0]));
-  const category = pick(sp.category, CATEGORIES);
+  const category = pick(sp.category, CATEGORIES) || 'all';
 
   let data, error;
   if (q) {

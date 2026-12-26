@@ -41,7 +41,7 @@ export default async function searchRoutes(app) {
           region: { type: 'string', pattern: '^(\\.?[a-z]{2,6})?$', default: '' },
           time: { type: 'string', enum: ['', 'day', 'week', 'month', 'year'], default: '' },
           safe: { type: 'string', enum: ['', 'off', 'moderate', 'strict'], default: '' },
-          category: { type: 'string', enum: ['all', 'images', 'news', 'videos', 'maps', 'shopping', 'books'], default: 'all' },
+          category: { type: 'string', enum: ['', 'all', 'images', 'news', 'videos', 'maps', 'shopping', 'books'], default: 'all' },
         },
       },
     },
@@ -53,7 +53,7 @@ export default async function searchRoutes(app) {
       data = await searchWeb({
         q, page, lang, region, time,
         safe: safe || settings.safeSearchDefault,
-        category,
+        category: category || 'all',
         externalMinResults: settings.minExternalResults,
       });
     } catch (e) {
