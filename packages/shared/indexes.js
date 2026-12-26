@@ -43,6 +43,7 @@ export const MAPPINGS = {
       headings: localized,
       text: localized,
       language: key,
+      category: key,
       contentHash: key,
       simhash: key,
       httpStatus: { type: 'integer' },

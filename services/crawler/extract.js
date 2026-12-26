@@ -3,6 +3,17 @@ import {
   normalize, sha, simhashHex, qualityScore, spamScore, detectLanguage, isAdult, tokenize,
 } from '../../packages/shared/index.js';
 
+function classifyPage({ url, title, description, headings, text }) {
+  const value = `${url} ${title} ${description} ${headings.join(' ')} ${text}`.toLowerCase();
+  if (/\b(news|breaking|politics|election|headline|journal)\b/.test(value)) return 'news';
+  if (/\b(video|watch|youtube|stream|movie|film)\b/.test(value)) return 'videos';
+  if (/\b(map|maps|directions|location|places|near me)\b/.test(value)) return 'maps';
+  if (/\b(shop|shopping|buy|price|product|cart|store|deal)\b/.test(value)) return 'shopping';
+  if (/\b(book|books|isbn|author|novel|library)\b/.test(value)) return 'books';
+  if (/\b(image|images|photo|photography|gallery)\b/.test(value)) return 'images';
+  return 'all';
+}
+
 // Pure HTML extraction. Kept separate from the worker so it can be unit tested.
 export function extractPage(html, url) {
   const $ = cheerio.load(html || '');
@@ -63,5 +74,6 @@ export function extractPage(html, url) {
     quality,
     spam,
     adult: isAdult({ title, text, url }),
+    category: classifyPage({ url, title, description, headings, text }),
   };
 }

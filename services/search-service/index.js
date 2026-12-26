@@ -13,7 +13,7 @@ const SEARCH_FIELDS = [
 ];
 
 // Build the OpenSearch DSL for an internal search. Exported for tests.
-export function buildSearchQuery({ q, lang = '', region = '', time = '', safe = 'moderate', fuzzy = false }) {
+export function buildSearchQuery({ q, lang = '', region = '', time = '', safe = 'moderate', category = 'all', fuzzy = false }) {
   const multiMatch = {
     query: q,
     fields: SEARCH_FIELDS,
@@ -26,6 +26,7 @@ export function buildSearchQuery({ q, lang = '', region = '', time = '', safe = 
   if (lang) filter.push({ term: { language: lang } });
   if (region) filter.push({ term: { tld: '.' + String(region).replace(/^\./, '').toLowerCase() } });
   if (time && TIME_RANGES[time]) filter.push({ range: { crawledAt: { gte: TIME_RANGES[time] } } });
+  if (category && category !== 'all') filter.push({ term: { category } });
 
   const must_not = [];
   if (safe === 'moderate' || safe === 'strict') {
@@ -35,7 +36,7 @@ export function buildSearchQuery({ q, lang = '', region = '', time = '', safe = 
   return { bool: { must: [{ multi_match: multiMatch }], filter, must_not } };
 }
 
-async function fetchCandidates({ q, page, lang, region, time, safe, fuzzy }) {
+async function fetchCandidates({ q, page, lang, region, time, safe, category, fuzzy }) {
   const wanted = Math.min(Math.max(page, 1) * PAGE_SIZE + 20, 200);
   const { body } = await os.search({
     index: INDEX,
@@ -43,8 +44,8 @@ async function fetchCandidates({ q, page, lang, region, time, safe, fuzzy }) {
       from: 0,
       size: wanted,
       track_total_hits: true,
-      _source: ['url', 'domain', 'title', 'description', 'headings', 'language', 'qualityScore', 'spamScore', 'crawledAt', 'lastModified', 'tld'],
-      query: buildSearchQuery({ q, lang, region, time, safe, fuzzy }),
+      _source: ['url', 'domain', 'title', 'description', 'headings', 'language', 'category', 'qualityScore', 'spamScore', 'crawledAt', 'lastModified', 'tld'],
+      query: buildSearchQuery({ q, lang, region, time, safe, category, fuzzy }),
     },
   });
   return body;
@@ -134,19 +135,13 @@ export async function searchWeb({
     e.statusCode = 400;
     throw e;
   }
-  if (category && category !== 'all') {
-    const e = new Error('This search category is not available yet');
-    e.code = 'CATEGORY_NOT_AVAILABLE';
-    e.statusCode = 400;
-    throw e;
-  }
   const pageNum = Math.max(1, Math.min(MAX_PAGE, Number(page) || 1));
 
-  let body = await fetchCandidates({ q, page: pageNum, lang, region, time, safe });
+  let body = await fetchCandidates({ q, page: pageNum, lang, region, time, safe, category });
   let total = body.hits.total?.value ?? 0;
   let correctedQuery = null;
   if (total === 0 && q.length >= 3) {
-    const fuzzyBody = await fetchCandidates({ q, page: pageNum, lang, region, time, safe, fuzzy: true });
+    const fuzzyBody = await fetchCandidates({ q, page: pageNum, lang, region, time, safe, category, fuzzy: true });
     const fuzzyTotal = fuzzyBody.hits.total?.value ?? 0;
     if (fuzzyTotal > 0) {
       body = fuzzyBody;

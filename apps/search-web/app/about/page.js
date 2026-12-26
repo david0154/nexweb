@@ -22,8 +22,11 @@ export default function About() {
         <h2>Search without an account</h2>
         <p>You do not need an account to search. Accounts are only for the Webmaster Portal and account settings. The crawler does not bypass CAPTCHAs, logins or paywalls.</p>
 
-        <h2>Early-stage coverage</h2>
-        <p>While the NexWeb index grows, supplementary results may appear in an Additional Web Results section. They are not crawled, ranked or stored as part of the NexWeb index. An administrator can disable this feature.</p>
+        <h2>Coverage and categories</h2>
+        <p>NexWeb searches pages that its crawler has discovered and indexed. Coverage grows over time through approved seed sites, public links, sitemaps and Webmaster submissions. Web, News, Images, Videos, Maps, Shopping and Books filters use the category signals found on indexed pages. A filter can return no result when the index has no matching page yet.</p>
+
+        <h2>Open web limits</h2>
+        <p>NexWeb does not promise complete coverage of the public web. It respects robots.txt, crawl delays, site errors, noindex instructions, duplicate checks and quality checks. It does not bypass logins, paywalls, CAPTCHAs or access controls.</p>
 
         <p className="page-links"><a href="/privacy">Privacy Policy</a><a href="/terms">Terms of Use</a><a href="/">Back to search</a></p>
       </article>

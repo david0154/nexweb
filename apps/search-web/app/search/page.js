@@ -5,6 +5,7 @@ const REGIONS = [['', 'Any region'], ['in', 'India (.in)'], ['us', 'United State
 const TIMES = [['', 'Any time'], ['day', 'Past 24 hours'], ['week', 'Past week'], ['month', 'Past month'], ['year', 'Past year']];
 const SAFE = [['', 'Default'], ['off', 'Off'], ['moderate', 'Moderate'], ['strict', 'Strict']];
 const CATEGORIES = ['all', 'images', 'news', 'videos', 'maps', 'shopping', 'books'];
+const CATEGORY_LABELS = { all: 'Web', images: 'Images', news: 'News', videos: 'Videos', maps: 'Maps', shopping: 'Shopping', books: 'Books' };
 
 function siteOf(r) {
   try { return new URL(r.url).hostname.replace(/^www\./, ''); } catch { return r.domain || r.url; }
@@ -43,6 +44,7 @@ export default async function Search({ searchParams }) {
   const region = pick(sp.region, REGIONS.map(x => x[0]));
   const time = pick(sp.time, TIMES.map(x => x[0]));
   const safe = pick(sp.safe, SAFE.map(x => x[0]));
+  const category = pick(sp.category, CATEGORIES);
 
   let data, error;
   if (q) {
@@ -52,6 +54,7 @@ export default async function Search({ searchParams }) {
       if (lang) params.set('lang', lang);
       if (region) params.set('region', region);
       if (time) params.set('time', time);
+      if (category !== 'all') params.set('category', category);
       const res = await fetch(`${process.env.API_URL || 'http://localhost:4000'}/api/v1/search?${params}`, { cache: 'no-store' });
       if (!res.ok) throw new Error();
       data = await res.json();
@@ -62,7 +65,7 @@ export default async function Search({ searchParams }) {
 
   const link = (p, overrides = {}) => {
     const params = new URLSearchParams();
-    for (const [k, v] of Object.entries({ q, lang, region, time, safe, page: String(p), ...overrides })) {
+    for (const [k, v] of Object.entries({ q, lang, region, time, safe, category: category === 'all' ? '' : category, page: String(p), ...overrides })) {
       if (v) params.set(k, v);
     }
     return '/search?' + params.toString();
@@ -78,15 +81,16 @@ export default async function Search({ searchParams }) {
 
       <div className="categories" aria-label="Search categories">
         {CATEGORIES.map(c => (
-          <span key={c} className={c === 'all' ? 'active' : 'soon'} title={c === 'all' ? undefined : 'Planned, not available yet'}>
-            {c === 'all' ? 'Web' : c[0].toUpperCase() + c.slice(1)}
-          </span>
+          <a key={c} className={c === category ? 'active' : ''} href={q ? `/search?q=${encodeURIComponent(q)}${c === 'all' ? '' : `&category=${c}`}` : `/search${c === 'all' ? '' : `?category=${c}`}`}>
+            {CATEGORY_LABELS[c]}
+          </a>
         ))}
       </div>
 
       {q && (
         <form className="filters" method="get" action="/search">
           <input type="hidden" name="q" value={q} />
+          {category !== 'all' && <input type="hidden" name="category" value={category} />}
           <label>Language
             <select name="lang" defaultValue={lang}>{LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
           </label>

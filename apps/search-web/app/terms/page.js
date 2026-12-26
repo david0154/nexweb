@@ -11,8 +11,8 @@ export default function Terms() {
         <h2>Use of the service</h2>
         <p>You may use NexWeb to search the public web for lawful purposes. Do not abuse the service, try to bypass security controls, send harmful traffic, or interfere with other users.</p>
 
-        <h2>Search results</h2>
-        <p>NexWeb provides search results for information only. We do not guarantee that a result is complete, current, accurate, safe or available. You visit other websites at your own risk and must follow their terms.</p>
+        <h2>Search results and categories</h2>
+        <p>NexWeb provides indexed pages for information only. Category filters and ranking are automated and may be incomplete or wrong. We do not guarantee that a result is complete, current, accurate, safe or available. You visit other websites at your own risk and must follow their terms.</p>
 
         <h2>Webmaster submissions</h2>
         <p>You must own or control a website before you submit it to the Webmaster Portal. You are responsible for the URLs, sitemaps and content that you submit. Verification does not guarantee crawling or indexing.</p>

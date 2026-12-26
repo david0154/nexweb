@@ -54,7 +54,6 @@ export default async function searchRoutes(app) {
         q, page, lang, region, time,
         safe: safe || settings.safeSearchDefault,
         category,
-        providerOverrides: settings.overrides,
         externalMinResults: settings.minExternalResults,
       });
     } catch (e) {

@@ -21,6 +21,11 @@ const DEFAULT_DELAY_MS = +(process.env.CRAWL_DEFAULT_DELAY_MS || 2000);
 const DEFAULT_RECRAWL_DAYS = parseRecrawlDays(process.env.RECRAWL_DAYS, 7);
 const MAX_LINKS_PER_PAGE = 100;
 const MAX_OUTLINK_EDGES = 200;
+const DEFAULT_SEEDS = [
+  'https://facebook.com/', 'https://youtube.com/', 'https://nexuzy.in/',
+  'https://devilone.in/', 'https://hypechats.com/', 'https://hotelrajsonia.in/',
+  'https://github.com/', 'https://wikipedia.org/',
+];
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const robotsCache = new Map();
@@ -389,6 +394,7 @@ async function crawl(job) {
       headings: page.headings.join(' '),
       text: page.text,
       language: page.language,
+      category: page.category || 'all',
       contentHash: page.contentHash,
       simhash: page.simhash,
       httpStatus: res.status,
@@ -450,6 +456,15 @@ async function processJob(job) {
 }
 
 await ensureIndexes();
+
+const configuredSeeds = (process.env.DEFAULT_SEED_URLS || '').split(',').map(s => s.trim()).filter(Boolean);
+const initialSeeds = configuredSeeds.length ? configuredSeeds : DEFAULT_SEEDS;
+if (await redis.set('nexweb:default-seeds:v1', '1', 'NX', 'EX', 86_400)) {
+  for (const url of initialSeeds) {
+    const normalized = normalize(url);
+    if (normalized) await seedsQueue.add('seed', { url: normalized, source: 'default' }, { removeOnComplete: true, removeOnFail: 200 });
+  }
+}
 
 new Worker('seeds', async job => {
   const { url, source = 'seed' } = job.data || {};

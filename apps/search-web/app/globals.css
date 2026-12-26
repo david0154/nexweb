@@ -47,9 +47,9 @@ form.search.compact button{height:38px;padding:0 20px}
 header.top{display:flex;flex-wrap:wrap;gap:16px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:16px;margin-bottom:14px}
 .top-logo{display:inline-flex;flex:none}
 .categories{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 2px}
-.categories span{padding:5px 14px;border-radius:999px;font-size:.84rem;color:var(--mute);border:1px solid var(--line);background:rgba(255,255,255,.75)}
-.categories span.active{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:700}
-.categories span.soon{opacity:.6;border-style:dashed}
+.categories a{padding:5px 14px;border-radius:999px;font-size:.84rem;color:var(--mute);border:1px solid var(--line);background:rgba(255,255,255,.75);text-decoration:none}
+.categories a:hover{background:#fff;color:var(--ink)}
+.categories a.active{background:var(--ink);color:#fff;border-color:var(--ink);font-weight:700}
 .filters{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:14px 0 6px;max-width:900px;padding:12px 14px;background:rgba(255,255,255,.8);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-sm)}
 .filters label{display:flex;flex-direction:column;font-size:.72rem;font-weight:600;color:var(--mute);gap:3px;text-transform:uppercase;letter-spacing:.05em}
 .filters select{padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;color:var(--ink);font-size:.9rem;text-transform:none;letter-spacing:0;font-weight:400}

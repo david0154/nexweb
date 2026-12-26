@@ -9,6 +9,16 @@ const ALIASES = [
 
 const now = Date.now();
 const daysAgo = d => new Date(now - d * 86_400_000).toISOString();
+function demoCategory(d) {
+  const value = `${d.url} ${d.title} ${d.description || ''} ${(d.text || '')}`.toLowerCase();
+  if (/\b(news|breaking|politics|election|headline|journal)\b/.test(value)) return 'news';
+  if (/\b(video|watch|youtube|stream|movie|film)\b/.test(value)) return 'videos';
+  if (/\b(map|maps|directions|location|places|near me)\b/.test(value)) return 'maps';
+  if (/\b(shop|shopping|buy|price|product|cart|store|deal)\b/.test(value)) return 'shopping';
+  if (/\b(book|books|isbn|author|novel|library)\b/.test(value)) return 'books';
+  if (/\b(image|images|photo|photography|gallery)\b/.test(value)) return 'images';
+  return 'all';
+}
 
 // ---- Sample pages for the demo index ---------------------------------------
 const SEED_DOCUMENTS = [
@@ -280,7 +290,7 @@ export function createDemoClient() {
   for (const a of ALIASES) bucket(a);
   const docs = bucket('nexweb-documents');
   for (const d of SEED_DOCUMENTS) {
-    const record = { httpStatus: 200, spamScore: 0.05, adult: false, lastModified: d.crawledAt, indexedAt: d.crawledAt, ...d, _id: d.url };
+    const record = { httpStatus: 200, spamScore: 0.05, adult: false, lastModified: d.crawledAt, indexedAt: d.crawledAt, category: demoCategory(d), ...d, _id: d.url };
     docs.set(d.url, record);
   }
   const suggestions = bucket('nexweb-suggestions');

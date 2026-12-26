@@ -15,8 +15,8 @@ export default function Privacy() {
         <h2>Browser storage</h2>
         <p>Recent searches may stay in your browser&apos;s local storage. You can remove them by clearing the site data in your browser. They are not sent to NexWeb unless you use the search or suggestion feature.</p>
 
-        <h2>External results</h2>
-        <p>When NexWeb has few internal results, it may request supplementary results from an external provider. These results are shown in a separate section and are not stored in the NexWeb index.</p>
+        <h2>Search index</h2>
+        <p>Public results come from pages crawled and indexed by NexWeb. Page content, URLs, crawl times, quality signals and search text may be stored in the search index. A page can be removed from results when it has a noindex instruction, fails quality checks, is a duplicate, or is removed by an authorised request.</p>
 
         <h2>Accounts and the Webmaster Portal</h2>
         <p>Account data includes your name, email address, password hash, sessions and website submissions. Passwords are stored as Argon2id hashes. Session cookies are HTTP-only. Email verification and password reset links use short-lived, single-use tokens.</p>
