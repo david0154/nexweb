@@ -3,6 +3,7 @@ import { requireAdmin } from '../auth.js';
 import { auditReq } from '../audit.js';
 import { normalize } from '../../../packages/shared/index.js';
 import { ingestCommonCrawl, patternsFromDomains } from '../../../services/common-crawl/index.js';
+import { ingestDiscovery, DISCOVERY_TERMS } from '../../../services/discovery/index.js';
 
 export default async function crawlerRoutes(app) {
   const db = app.db;
@@ -80,6 +81,34 @@ export default async function crawlerRoutes(app) {
       return { enqueued: result.enqueued, urls: result.urls.slice(0, 50) };
     } catch (e) {
       return reply.code(500).send({ error: 'Common Crawl ingestion failed', code: 'COMMON_CRAWL_FAILED', message: e.message });
+    }
+  });
+
+  app.post('/api/v1/crawler/discovery', {
+    ...guard,
+    schema: {
+      body: {
+        type: 'object', additionalProperties: false,
+        properties: {
+          terms: { type: 'array', maxItems: 100, items: { type: 'string', maxLength: 100 } },
+          maxTerms: { type: 'integer', minimum: 1, maximum: 100, default: 30 },
+        },
+      },
+    },
+  }, async (req, reply) => {
+    const terms = req.body?.terms || DISCOVERY_TERMS;
+    const maxTerms = req.body?.maxTerms || 30;
+    try {
+      const result = await ingestDiscovery({
+        terms,
+        maxTerms,
+        normalizeFn: normalize,
+        enqueueFn: async (url, source) => { await seedsQueue.add('seed', { url, source }, { removeOnComplete: true, removeOnFail: 200 }); },
+      });
+      await auditReq(db, req, 'crawler.discovery', `${result.enqueued} urls`, { terms: terms.slice(0, 10), maxTerms });
+      return { enqueued: result.enqueued, urls: result.urls.slice(0, 50) };
+    } catch (e) {
+      return reply.code(500).send({ error: 'Discovery failed', code: 'DISCOVERY_FAILED', message: e.message });
     }
   });
 

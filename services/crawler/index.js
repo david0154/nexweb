@@ -10,6 +10,7 @@ import {
 import { extractPage } from './extract.js';
 import { renderIfNeeded } from './render.js';
 import { ingestCommonCrawl, patternsFromDomains } from '../common-crawl/index.js';
+import { ingestDiscovery, DISCOVERY_TERMS } from '../discovery/index.js';
 
 const db = new PrismaClient();
 const redis = new IORedis(redisConn);
@@ -23,9 +24,46 @@ const DEFAULT_RECRAWL_DAYS = parseRecrawlDays(process.env.RECRAWL_DAYS, 7);
 const MAX_LINKS_PER_PAGE = 100;
 const MAX_OUTLINK_EDGES = 200;
 const DEFAULT_SEEDS = [
-  'https://facebook.com/', 'https://youtube.com/', 'https://nexuzy.in/',
-  'https://devilone.in/', 'https://hypechats.com/', 'https://hotelrajsonia.in/',
-  'https://github.com/', 'https://wikipedia.org/',
+  // Social networks
+  'https://www.facebook.com/', 'https://facebook.com/',
+  'https://www.instagram.com/', 'https://instagram.com/',
+  'https://www.twitter.com/', 'https://twitter.com/',
+  'https://www.x.com/', 'https://x.com/',
+  'https://www.reddit.com/', 'https://reddit.com/',
+  'https://www.linkedin.com/', 'https://linkedin.com/',
+  'https://www.tiktok.com/', 'https://tiktok.com/',
+  'https://www.pinterest.com/', 'https://pinterest.com/',
+  'https://www.tumblr.com/', 'https://tumblr.com/',
+  'https://www.snapchat.com/', 'https://snapchat.com/',
+  'https://www.discord.com/', 'https://discord.com/',
+  'https://www.twitch.tv/', 'https://twitch.tv/',
+  // Search and reference
+  'https://www.youtube.com/', 'https://youtube.com/',
+  'https://www.wikipedia.org/', 'https://wikipedia.org/',
+  'https://www.github.com/', 'https://github.com/',
+  'https://stackoverflow.com/',
+  'https://www.quora.com/', 'https://quora.com/',
+  'https://medium.com/',
+  // News and media
+  'https://www.cnn.com/', 'https://cnn.com/',
+  'https://www.bbc.com/', 'https://bbc.com/',
+  'https://www.nytimes.com/', 'https://nytimes.com/',
+  'https://www.theguardian.com/', 'https://guardian.com/',
+  'https://www.reuters.com/', 'https://reuters.com/',
+  'https://www.bloomberg.com/', 'https://bloomberg.com/',
+  // Tech and shopping
+  'https://www.amazon.com/', 'https://amazon.com/',
+  'https://www.ebay.com/', 'https://ebay.com/',
+  'https://www.apple.com/', 'https://apple.com/',
+  'https://www.microsoft.com/', 'https://microsoft.com/',
+  'https://www.google.com/', 'https://google.com/',
+  'https://www.netflix.com/', 'https://netflix.com/',
+  'https://www.spotify.com/', 'https://spotify.com/',
+  // NexWeb and related
+  'https://nexuzy.in/', 'https://www.nexuzy.in/',
+  'https://devilone.in/', 'https://www.devilone.in/',
+  'https://hypechats.com/', 'https://www.hypechats.com/',
+  'https://hotelrajsonia.in/', 'https://www.hotelrajsonia.in/',
 ];
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -460,15 +498,32 @@ await ensureIndexes();
 
 const configuredSeeds = (process.env.DEFAULT_SEED_URLS || '').split(',').map(s => s.trim()).filter(Boolean);
 const initialSeeds = configuredSeeds.length ? configuredSeeds : DEFAULT_SEEDS;
-if (await redis.set('nexweb:default-seeds:v1', '1', 'NX', 'EX', 86_400)) {
+if (await redis.set('nexweb:default-seeds:v2', '1', 'NX', 'EX', 86_400)) {
   for (const url of initialSeeds) {
     const normalized = normalize(url);
     if (normalized) await seedsQueue.add('seed', { url: normalized, source: 'default' }, { removeOnComplete: true, removeOnFail: 200 });
   }
 }
 
+// Seed extra URLs from DuckDuckGo discovery (best-effort, never blocks startup).
+if (process.env.DUCKDUCKGO_DISCOVERY_ENABLED !== 'false' && await redis.set('nexweb:ddg-discovery-seeds:v1', '1', 'NX', 'EX', 86_400)) {
+  (async () => {
+    try {
+      const result = await ingestDiscovery({
+        terms: DISCOVERY_TERMS,
+        maxTerms: +(process.env.DUCKDUCKGO_DISCOVERY_TERMS || 30),
+        normalizeFn: normalize,
+        enqueueFn: async (url, source) => { await seedsQueue.add('seed', { url, source }, { removeOnComplete: true, removeOnFail: 200 }); },
+      });
+      console.log('DuckDuckGo discovery seeded', result.enqueued, 'urls');
+    } catch (e) {
+      console.error('DuckDuckGo discovery seeding failed', e.message);
+    }
+  })();
+}
+
 // Seed extra URLs from Common Crawl (best-effort, never blocks startup).
-if (process.env.COMMON_CRAWL_ENABLED !== 'false' && await redis.set('nexweb:commoncrawl-seeds:v1', '1', 'NX', 'EX', 86_400)) {
+if (process.env.COMMON_CRAWL_ENABLED !== 'false' && await redis.set('nexweb:commoncrawl-seeds:v2', '1', 'NX', 'EX', 86_400)) {
   (async () => {
     try {
       const domains = initialSeeds.map(u => { try { return new URL(u).hostname; } catch { return null; } }).filter(Boolean);

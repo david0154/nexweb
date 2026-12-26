@@ -28,13 +28,21 @@ const BARE_WEBSITE_DOMAINS = {
 
 // Build the OpenSearch DSL for an internal search. Exported for tests.
 export function buildSearchQuery({ q, lang = '', region = '', time = '', safe = 'moderate', category = 'all', fuzzy = false }) {
+  const terms = String(q).trim().split(/\s+/).filter(Boolean);
+  const isSingleWord = terms.length === 1;
+  // For a single-word query, match on title, headings, domain and url only.
+  // Matching on body text returns pages that merely mention the word, which
+  // makes results such as "youtube" show unrelated BBC or GitHub pages.
+  const fields = isSingleWord
+    ? ['title^4', 'title.en^4', 'headings^2', 'headings.en^2', 'domain^5', 'url^3']
+    : SEARCH_FIELDS;
   const multiMatch = {
     query: q,
-    fields: SEARCH_FIELDS,
+    fields,
     type: 'best_fields',
     operator: 'or',
     minimum_should_match: '60%',
-    ...(fuzzy ? { fuzziness: 'AUTO', minimum_should_match: '50%' } : { minimum_should_match: '40%' }),
+    ...(fuzzy ? { fuzziness: 'AUTO', minimum_should_match: '50%' } : { minimum_should_match: isSingleWord ? '100%' : '40%' }),
   };
   const filter = [];
   const siteQuery = String(q).toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
@@ -67,7 +75,11 @@ export function buildSearchQuery({ q, lang = '', region = '', time = '', safe = 
     must_not.push({ range: { spamScore: { gte: SAFE_SPAM_LIMIT[safe] } } });
   }
   const should = [...siteShould, ...bareDomainShould, ...phraseShould];
-  return { bool: { must: [{ multi_match: multiMatch }], ...(should.length ? { should, minimum_should_match: 0 } : {}), filter, must_not } };
+  // For bare website names (youtube, facebook, ...), require at least one
+  // should-clause match so only pages from that domain are returned.
+  // This prevents unrelated pages that merely mention the word from appearing.
+  const minShould = bareDomainShould.length > 0 ? 1 : 0;
+  return { bool: { must: [{ multi_match: multiMatch }], ...(should.length ? { should, minimum_should_match: minShould } : {}), filter, must_not } };
 }
 
 async function fetchCandidates({ q, page, lang, region, time, safe, category, fuzzy }) {

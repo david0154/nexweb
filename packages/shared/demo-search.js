@@ -178,6 +178,9 @@ function evalQuery(doc, q) {
       }
     }
     for (const f of asArray(q.bool.filter)) if (!evalQuery(doc, f)) return 0;
+    const shouldHits = asArray(q.bool.should).filter(s => evalQuery(doc, s)).length;
+    const minShould = q.bool.minimum_should_match || 0;
+    if (minShould > 0 && shouldHits < minShould) return 0;
     for (const s of asArray(q.bool.should)) if (evalQuery(doc, s)) score += 8;
     for (const n of asArray(q.bool.must_not)) if (evalQuery(doc, n)) return 0;
     return score || 1;

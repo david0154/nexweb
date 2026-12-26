@@ -29,10 +29,10 @@ test('website queries include exact domain and URL matches', () => {
   assert.equal(q.bool.minimum_should_match, 0);
 });
 
-test('known bare website names add non-restrictive domain boosts', () => {
+test('known bare website names restrict results to their domain', () => {
   const q = buildSearchQuery({ q: 'youtube' });
   assert.ok(q.bool.should.some(x => x.term?.domain?.value === 'youtube.com' && x.term.domain.boost === 20));
-  assert.equal(q.bool.minimum_should_match, 0);
+  assert.equal(q.bool.minimum_should_match, 1);
 });
 
 test('unknown bare words do not get website domain boosts', () => {
