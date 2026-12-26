@@ -26,13 +26,35 @@ export default async function crawlerRoutes(app) {
     return { queued: urls.length };
   });
 
-  app.get('/api/v1/crawler/status', guard, async () => ({
-    paused: await crawlQueue.isPaused(),
-    queue: await crawlQueue.getJobCounts('waiting', 'active', 'delayed', 'failed', 'completed', 'paused'),
-    seeds: await seedsQueue.getJobCounts('waiting', 'active', 'failed'),
-    workers: (await crawlQueue.getWorkers()).length,
-    pages: await db.discoveredUrl.groupBy({ by: ['status'], _count: { _all: true } }),
-  }));
+  app.get('/api/v1/crawler/status', guard, async () => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const [paused, queueCounts, seedCounts, workers, pagesByStatus, crawledToday, indexedTotal, failedTotal, domainsTotal, topDomains] = await Promise.all([
+      crawlQueue.isPaused(),
+      crawlQueue.getJobCounts('waiting', 'active', 'delayed', 'failed', 'completed', 'paused'),
+      seedsQueue.getJobCounts('waiting', 'active', 'failed'),
+      crawlQueue.getWorkers().then(w => w.length).catch(() => 0),
+      db.discoveredUrl.groupBy({ by: ['status'], _count: { _all: true } }),
+      db.discoveredUrl.count({ where: { status: 'indexed', crawledAt: { gte: today } } }).catch(() => 0),
+      db.discoveredUrl.count({ where: { status: 'indexed' } }).catch(() => 0),
+      db.discoveredUrl.count({ where: { status: 'failed' } }).catch(() => 0),
+      db.discoveredUrl.groupBy({ by: ['domain'], _count: { _all: true } }).then(r => r.length).catch(() => 0),
+      db.discoveredUrl.groupBy({ by: ['domain'], _count: { _all: true }, _sum: { qualityScore: true } }).then(r => r.sort((a, b) => b._count._all - a._count._all).slice(0, 10)).catch(() => []),
+    ]);
+    return {
+      paused,
+      queue: queueCounts,
+      seeds: seedCounts,
+      workers,
+      pages: pagesByStatus,
+      crawledToday,
+      indexedTotal,
+      failedTotal,
+      domainsTotal,
+      topDomains: topDomains.map(d => ({ domain: d.domain, pages: d._count._all })),
+      lastCrawl: new Date().toISOString(),
+    };
+  });
 
   app.get('/api/v1/crawler/queue', {
     ...guard,

@@ -9,6 +9,7 @@ import {
 } from '../../packages/shared/index.js';
 import { extractPage } from './extract.js';
 import { renderIfNeeded } from './render.js';
+import { isCrawlerTrap, isBlockedPath } from './traps.js';
 import { ingestCommonCrawl, patternsFromDomains } from '../common-crawl/index.js';
 import { ingestDiscovery, DISCOVERY_TERMS } from '../discovery/index.js';
 
@@ -155,6 +156,13 @@ async function enqueueFetch(url, depth) {
 async function discover(raw, base, depth, source = 'link') {
   const url = normalize(raw, base);
   if (!url) return false;
+  // Skip crawler traps and blocked paths.
+  const trap = isCrawlerTrap(url);
+  if (trap.trap) return false;
+  try {
+    const u = new URL(url);
+    if (isBlockedPath(u.pathname)) return false;
+  } catch {}
   const domain = new URL(url).hostname;
   const settings = await getDomainSettings(domain);
   if (settings.blocked || depth > settings.maxDepth) return false;
@@ -498,7 +506,7 @@ await ensureIndexes();
 
 const configuredSeeds = (process.env.DEFAULT_SEED_URLS || '').split(',').map(s => s.trim()).filter(Boolean);
 const initialSeeds = configuredSeeds.length ? configuredSeeds : DEFAULT_SEEDS;
-if (await redis.set('nexweb:default-seeds:v2', '1', 'NX', 'EX', 86_400)) {
+if (await redis.set('nexweb:default-seeds:v2', '1', 'NX', 'EX', 3600)) {
   for (const url of initialSeeds) {
     const normalized = normalize(url);
     if (normalized) await seedsQueue.add('seed', { url: normalized, source: 'default' }, { removeOnComplete: true, removeOnFail: 200 });
@@ -506,7 +514,7 @@ if (await redis.set('nexweb:default-seeds:v2', '1', 'NX', 'EX', 86_400)) {
 }
 
 // Seed extra URLs from DuckDuckGo discovery (best-effort, never blocks startup).
-if (process.env.DUCKDUCKGO_DISCOVERY_ENABLED !== 'false' && await redis.set('nexweb:ddg-discovery-seeds:v1', '1', 'NX', 'EX', 86_400)) {
+if (process.env.DUCKDUCKGO_DISCOVERY_ENABLED !== 'false' && await redis.set('nexweb:ddg-discovery-seeds:v1', '1', 'NX', 'EX', 3600)) {
   (async () => {
     try {
       const result = await ingestDiscovery({
@@ -523,7 +531,7 @@ if (process.env.DUCKDUCKGO_DISCOVERY_ENABLED !== 'false' && await redis.set('nex
 }
 
 // Seed extra URLs from Common Crawl (best-effort, never blocks startup).
-if (process.env.COMMON_CRAWL_ENABLED !== 'false' && await redis.set('nexweb:commoncrawl-seeds:v2', '1', 'NX', 'EX', 86_400)) {
+if (process.env.COMMON_CRAWL_ENABLED !== 'false' && await redis.set('nexweb:commoncrawl-seeds:v2', '1', 'NX', 'EX', 3600)) {
   (async () => {
     try {
       const domains = initialSeeds.map(u => { try { return new URL(u).hostname; } catch { return null; } }).filter(Boolean);

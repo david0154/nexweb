@@ -55,6 +55,8 @@ Copy `.env.example` to `.env` and set the values. Never commit `.env`.
 | `COMMON_CRAWL_INDEX` | empty | crawler | Common Crawl index id to use. Leave empty to use the latest index. |
 | `COMMON_CRAWL_TIMEOUT_MS` | `15000` | crawler | Request timeout in milliseconds for Common Crawl API calls. |
 | `COMMON_CRAWL_LIMIT` | `50` | crawler | Maximum URLs to discover per CDX URL pattern. |
+| `DUCKDUCKGO_DISCOVERY_ENABLED` | `true` | crawler | Enable DuckDuckGo-based URL discovery. Searches popular topics and enqueues discovered URLs. Set `false` to disable. |
+| `DUCKDUCKGO_DISCOVERY_TERMS` | `30` | crawler | Number of discovery search terms to use (from the built-in list of 60+). |
 
 ## External search provider
 
