@@ -51,6 +51,10 @@ Copy `.env.example` to `.env` and set the values. Never commit `.env`.
 | `MAX_PAGE_BYTES` | `2000000` | crawler | Maximum response body size. Larger pages fail the fetch. |
 | `FETCH_TIMEOUT_MS` | `10000` | crawler | Fetch timeout for each request. |
 | `PLAYWRIGHT_ENABLED` | `false` | crawler | Render thin JavaScript pages with Playwright. Requires `npm install playwright` and a browser. URLs are still checked for public addresses. |
+| `COMMON_CRAWL_ENABLED` | `true` | crawler | Enable Common Crawl as an extra source of seed URLs. The crawler discovers URLs from the Common Crawl CDX index and enqueues them for crawling. Set `false` to disable. |
+| `COMMON_CRAWL_INDEX` | empty | crawler | Common Crawl index id to use. Leave empty to use the latest index. |
+| `COMMON_CRAWL_TIMEOUT_MS` | `15000` | crawler | Request timeout in milliseconds for Common Crawl API calls. |
+| `COMMON_CRAWL_LIMIT` | `50` | crawler | Maximum URLs to discover per CDX URL pattern. |
 
 ## External search provider
 

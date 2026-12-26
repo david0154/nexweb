@@ -9,6 +9,7 @@ import {
 } from '../../packages/shared/index.js';
 import { extractPage } from './extract.js';
 import { renderIfNeeded } from './render.js';
+import { ingestCommonCrawl, patternsFromDomains } from '../common-crawl/index.js';
 
 const db = new PrismaClient();
 const redis = new IORedis(redisConn);
@@ -464,6 +465,24 @@ if (await redis.set('nexweb:default-seeds:v1', '1', 'NX', 'EX', 86_400)) {
     const normalized = normalize(url);
     if (normalized) await seedsQueue.add('seed', { url: normalized, source: 'default' }, { removeOnComplete: true, removeOnFail: 200 });
   }
+}
+
+// Seed extra URLs from Common Crawl (best-effort, never blocks startup).
+if (process.env.COMMON_CRAWL_ENABLED !== 'false' && await redis.set('nexweb:commoncrawl-seeds:v1', '1', 'NX', 'EX', 86_400)) {
+  (async () => {
+    try {
+      const domains = initialSeeds.map(u => { try { return new URL(u).hostname; } catch { return null; } }).filter(Boolean);
+      const result = await ingestCommonCrawl({
+        domains,
+        limitPerPattern: +(process.env.COMMON_CRAWL_LIMIT || 50),
+        normalizeFn: normalize,
+        enqueueFn: async (url, source) => { await seedsQueue.add('seed', { url, source }, { removeOnComplete: true, removeOnFail: 200 }); },
+      });
+      console.log('Common Crawl seeded', result.enqueued, 'urls');
+    } catch (e) {
+      console.error('Common Crawl seeding failed', e.message);
+    }
+  })();
 }
 
 new Worker('seeds', async job => {

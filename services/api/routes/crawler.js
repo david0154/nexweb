@@ -2,6 +2,7 @@ import { seedsQueue, crawlQueue } from '../queues.js';
 import { requireAdmin } from '../auth.js';
 import { auditReq } from '../audit.js';
 import { normalize } from '../../../packages/shared/index.js';
+import { ingestCommonCrawl, patternsFromDomains } from '../../../services/common-crawl/index.js';
 
 export default async function crawlerRoutes(app) {
   const db = app.db;
@@ -49,6 +50,37 @@ export default async function crawlerRoutes(app) {
         attempts: j.attemptsMade, failedReason: j.failedReason || null, timestamp: j.timestamp,
       })),
     };
+  });
+
+  app.post('/api/v1/crawler/common-crawl', {
+    ...guard,
+    schema: {
+      body: {
+        type: 'object', additionalProperties: false,
+        properties: {
+          domains: { type: 'array', maxItems: 50, items: { type: 'string', maxLength: 253 } },
+          patterns: { type: 'array', maxItems: 50, items: { type: 'string', maxLength: 256 } },
+          limit: { type: 'integer', minimum: 1, maximum: 500, default: 50 },
+        },
+      },
+    },
+  }, async (req, reply) => {
+    const domains = req.body?.domains || [];
+    const patterns = req.body?.patterns || [];
+    const limit = req.body?.limit || 50;
+    try {
+      const result = await ingestCommonCrawl({
+        domains,
+        patterns,
+        limitPerPattern: limit,
+        normalizeFn: normalize,
+        enqueueFn: async (url, source) => { await seedsQueue.add('seed', { url, source }, { removeOnComplete: true, removeOnFail: 200 }); },
+      });
+      await auditReq(db, req, 'crawler.commoncrawl', `${result.enqueued} urls`, { domains, patterns, limit });
+      return { enqueued: result.enqueued, urls: result.urls.slice(0, 50) };
+    } catch (e) {
+      return reply.code(500).send({ error: 'Common Crawl ingestion failed', code: 'COMMON_CRAWL_FAILED', message: e.message });
+    }
   });
 
   app.post('/api/v1/crawler/pause', guard, async req => {

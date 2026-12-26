@@ -72,17 +72,22 @@ export function buildSearchQuery({ q, lang = '', region = '', time = '', safe = 
 
 async function fetchCandidates({ q, page, lang, region, time, safe, category, fuzzy }) {
   const wanted = Math.min(Math.max(page, 1) * PAGE_SIZE + 20, 200);
-  const { body } = await os.search({
-    index: INDEX,
-    body: {
-      from: 0,
-      size: wanted,
-      track_total_hits: true,
-      _source: ['url', 'domain', 'title', 'description', 'headings', 'language', 'category', 'qualityScore', 'spamScore', 'crawledAt', 'lastModified', 'tld'],
-      query: buildSearchQuery({ q, lang, region, time, safe, category, fuzzy }),
-    },
-  });
-  return body;
+  try {
+    const { body } = await os.search({
+      index: INDEX,
+      body: {
+        from: 0,
+        size: wanted,
+        track_total_hits: true,
+        _source: ['url', 'domain', 'title', 'description', 'headings', 'language', 'category', 'qualityScore', 'spamScore', 'crawledAt', 'lastModified', 'tld'],
+        query: buildSearchQuery({ q, lang, region, time, safe, category, fuzzy }),
+      },
+    });
+    return body;
+  } catch (e) {
+    // OpenSearch may be unavailable. Return empty results instead of crashing.
+    return { hits: { total: { value: 0 }, hits: [] } };
+  }
 }
 
 // Load link-graph and domain signals for the candidate set.
@@ -172,12 +177,12 @@ export async function searchWeb({
   const pageNum = Math.max(1, Math.min(MAX_PAGE, Number(page) || 1));
 
   let body = await fetchCandidates({ q, page: pageNum, lang, region, time, safe, category });
-  let total = body.hits.total?.value ?? 0;
+  let total = body.hits?.total?.value ?? 0;
   let correctedQuery = null;
   // Try fuzzy matching when few or no results are found.
   if (total < 5 && q.length >= 2) {
     const fuzzyBody = await fetchCandidates({ q, page: pageNum, lang, region, time, safe, category, fuzzy: true });
-    const fuzzyTotal = fuzzyBody.hits.total?.value ?? 0;
+    const fuzzyTotal = fuzzyBody.hits?.total?.value ?? 0;
     if (fuzzyTotal > total) {
       body = fuzzyBody;
       total = fuzzyTotal;
@@ -188,7 +193,7 @@ export async function searchWeb({
   if (total < 3 && q.length >= 4) {
     const prefix = q.slice(0, Math.max(3, Math.floor(q.length * 0.6)));
     const prefixBody = await fetchCandidates({ q: prefix, page: pageNum, lang, region, time, safe, category });
-    const prefixTotal = prefixBody.hits.total?.value ?? 0;
+    const prefixTotal = prefixBody.hits?.total?.value ?? 0;
     if (prefixTotal > total) {
       body = prefixBody;
       total = prefixTotal;
